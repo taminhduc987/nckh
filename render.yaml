@@ -42,3 +42,45 @@ services:
         sync: false
       - key: OPENROUTER_API_KEY
         sync: false
+
+  # ---- STAGING: agent LLM THẬT, chỉ cho nhóm nghiên cứu chạy pilot (KHÔNG có người tham gia thật) ----
+  # Merge file này vào main thì Render tạo thêm dịch vụ free thứ hai (không tốn tiền, nhưng ngủ sau 15 phút).
+  # Chỉ gọi API khi nhập API key trên dashboard; trần chi phí NCKH_BUDGET_USD bên dưới.
+  - type: web
+    name: nckh-web-staging
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    envVars:
+      - key: NCKH_DEMO
+        value: "0"
+      - key: NCKH_AGENT_LLM
+        value: gpt-4.1-mini            # CHƯA CHỐT (Đức chọn); đổi ở đây rồi push
+      - key: NCKH_AGENT_LLM_ARGS
+        value: '{"temperature": 0.0}'
+      - key: NCKH_SEED
+        value: "300"
+      - key: NCKH_TYPING_MODE
+        value: assigned
+      - key: NCKH_TASKS_PER_PARTICIPANT
+        value: "4"
+      - key: NCKH_BUDGET_USD
+        value: "2"                      # pilot: trần 2 USD toàn dịch vụ
+      - key: NCKH_MAX_ACTIVE
+        value: "2"
+      - key: NCKH_CONSENT_VERSION
+        value: staging-pilot            # không phải consent thật: chỉ nhóm nghiên cứu dùng
+      # - key: TAU2_DATA_DIR            # bật khi Đức duyệt bản Việt hóa tên/địa chỉ
+      #   value: /opt/nckh_vi_data
+      - key: NCKH_ADMIN_TOKEN
+        generateValue: true
+      - key: NCKH_SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL               # nên là DB/branch RIÊNG cho staging, không trộn với dữ liệu thật
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false

@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 
 import settings
 from assignment import COND_DAU, COND_KHONG_DAU, assign
-from db import DB
+from db import DB, EXPORT_COLUMNS, EXPORT_SCHEMA_VERSION
 from runtime import STOP_TOKEN, EnvManager, build_run_config, usage_totals
 from textstats import diacritic_ratio, find_pii, sanitize_user_text
 
@@ -430,6 +430,7 @@ def delete_participant(code: str):
         db.exec("DELETE FROM runs WHERE session_id=?", (s["id"],))
         db.exec("DELETE FROM turns WHERE session_id=?", (s["id"],))
         db.exec("DELETE FROM post_task WHERE session_id=?", (s["id"],))
+        db.exec("DELETE FROM scores WHERE session_id=?", (s["id"],))
     db.exec("DELETE FROM sessions WHERE participant=?", (code,))
     db.exec("UPDATE participants SET withdrawn_at=?, survey_json=NULL WHERE code=?", (time.time(), code))
 
@@ -597,9 +598,12 @@ def _iso(ts):
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ts)) if ts else ""
 
 
-def _csv_bytes(rows: list[dict]) -> bytes:
+def _csv_bytes(rows: list[dict], cols: list[str] | None = None) -> bytes:
     buf = io.StringIO()
-    cols = list(dict.fromkeys(k for r in rows for k in r)) if rows else []
+    if cols:  # cột cố định trước (hợp đồng dữ liệu), cột lạ (nếu có) nối sau, không bao giờ bị bỏ
+        cols = cols + [k for k in dict.fromkeys(k for r in rows for k in r) if k not in cols]
+    else:
+        cols = list(dict.fromkeys(k for r in rows for k in r)) if rows else []
     w = csv.DictWriter(buf, fieldnames=cols)
     w.writeheader()
     for r in rows:
@@ -625,11 +629,13 @@ turns        : 1 dòng = 1 tin nhắn người tham gia. diacritic_ratio = tỉ 
                từ ký tự đầu tới lúc gửi. n_deletes: số lần xóa. n_paste_blocked: số lần dán bị chặn.
                agent_latency_ms: thời gian agent trả lời lượt đó. (Không ghi từng phím.)
 post_task    : câu hỏi sau mỗi task chính (solved, satisfaction 1-5, scenario_clear, followed_typing, comment).
+scores       : kết quả chấm offline (score_runs.py, evaluator gốc SEATauBench): reward + từng thành phần
+               (db/action/communicate/nl), judge_llm, judge_args, chi phí judge. Xem docs/data_contract.md.
 run_config   : mọi tham số ảnh hưởng kết quả: commit SEATauBench, model agent + args (temperature...), seed,
                lang_id, max_steps, task_plan, sha256 của policy/tools/db/tasks tiếng Việt.
 runs/        : SimulationRun JSON đầy đủ (cùng định dạng `tau2 run`) của phiên kết thúc bình thường.
 runs_partial/: lịch sử đến lượt cuối của phiên bị gián đoạn (lost_session...), {"partial": true, "messages": [...]}.
-Thời gian: epoch giây (UTC) và cột *_iso.
+Thời gian: epoch giây (UTC) và cột *_iso. Schema: file SCHEMA_VERSION; mô tả đầy đủ ở docs/data_contract.md.
 """
 
 
@@ -664,14 +670,17 @@ def admin_export(request: Request):
     for r in db.all("SELECT * FROM post_task ORDER BY session_id"):
         if r["session_id"] in sids:
             post.append({"session_id": r["session_id"], **json.loads(r["answers_json"]), "created_iso": _iso(r["created_at"])})
-    tables = {"participants": participants, "sessions": sessions, "turns": turns, "post_task": post}
+    scores = [r for r in db.all("SELECT * FROM scores ORDER BY session_id") if r["session_id"] in sids]
+    tables = {"participants": participants, "sessions": sessions, "turns": turns, "post_task": post,
+              "scores": scores}
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("README.txt", EXPORT_README)
+        z.writestr("SCHEMA_VERSION", EXPORT_SCHEMA_VERSION + "\n")
         z.writestr("run_config.jsonl", "\n".join(json.dumps(r, ensure_ascii=False) for r in db.all("SELECT * FROM run_config")))
         for name, rows in tables.items():
-            z.writestr(f"{name}.csv", _csv_bytes(rows))
+            z.writestr(f"{name}.csv", _csv_bytes(rows, EXPORT_COLUMNS.get(name)))
             z.writestr(f"{name}.jsonl", "\n".join(json.dumps(r, ensure_ascii=False) for r in rows))
         for r in db.all("SELECT session_id, status, run_json FROM runs"):
             if r["session_id"] in sids:

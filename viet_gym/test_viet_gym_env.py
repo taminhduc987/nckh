@@ -87,3 +87,28 @@ def test_end_to_end_mock_llm():
     reward_info = json.loads(info["reward_info"])
     assert "language_correctness" in (reward_info.get("info") or {})
     assert reward == 0.0  # agent giả không làm gì -> task không đạt
+
+
+# ---------------- chấm điểm bằng evaluator gốc (scoring.py / verify_gold.py) ----------------
+def test_judge_is_configurable_and_restored():
+    """judge(...) đổi model NL_ASSERTION trong evaluator gốc rồi trả lại mặc định upstream."""
+    from scoring import UPSTREAM_JUDGE_LLM, judge, stub_judge_args
+    from tau2.evaluator import evaluator_nl_assertions as nl
+
+    with judge("gpt-4o-mini", stub_judge_args()) as ju:
+        assert nl.DEFAULT_LLM_NL_ASSERTIONS == "gpt-4o-mini"
+        checks = nl.NLAssertionsEvaluator.evaluate_nl_assertions([], ["x"])
+        assert checks[0].met and ju.calls == 1
+    assert nl.DEFAULT_LLM_NL_ASSERTIONS == UPSTREAM_JUDGE_LLM == "azure/gpt-4.1-mini"
+
+
+def test_gold_trajectories_pass_all_tasks():
+    """Gold trajectory tiếng Việt đạt reward 1 ở 114/114 retail và 50/50 airline với evaluator gốc, eval 'all'
+    (judge stub, không gọi API). Đối chứng âm: agent thụ động phải trượt ở phần lớn task."""
+    from verify_gold import verify
+
+    rep = verify(("retail", "airline"), "stub", "vi")
+    r, a = rep["domains"]["retail"], rep["domains"]["airline"]
+    assert (r["gold_pass"], r["n_tasks"]) == (114, 114), r["gold_fail"]
+    assert (a["gold_pass"], a["n_tasks"]) == (50, 50), a["gold_fail"]
+    assert len(r["passive_db_pass"]) < 20 and len(a["passive_db_pass"]) < 30  # đối chứng âm có tác dụng

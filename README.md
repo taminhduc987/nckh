@@ -15,7 +15,12 @@ Mỗi hội thoại lưu thành `SimulationRun` JSON (cùng định dạng outpu
   - `db.py` một lớp DB cho cả SQLite (local/test) và PostgreSQL (`DATABASE_URL`, thu dữ liệu thật).
     Bảng `runs` giữ SimulationRun JSON đầy đủ (`final`) và bản `partial` cập nhật sau mỗi lượt,
     nên server restart giữa chừng không làm mất hội thoại (phiên đó thành `lost_session`).
-  - `score_runs.py` chấm offline (mặc định web KHÔNG chấm online vì đa số task có NL_ASSERTION cần LLM judge).
+  - `score_runs.py` chấm offline bằng evaluator gốc SEATauBench (DB + ACTION + COMMUNICATE + NL_ASSERTION), judge
+    cấu hình được, ghi bảng `scores`; `--tau2-results` chấm lại run mô phỏng cùng judge (xem `docs/data_contract.md`).
+  - `pilot.py` pilot end-to-end (agent LLM thật + user simulator gốc, không có người thật), in ước tính chi phí trước.
+- `viet_gym/scoring.py`, `viet_gym/verify_gold.py` — gold trajectory vi: 114/114 retail, 50/50 airline.
+- `scripts/vietnamize/` — Việt hóa tên/địa chỉ retail thành overlay `TAU2_DATA_DIR` (gold vẫn 114/114).
+- `docs/data_contract.md` — schema export (v1.0), khóa bằng test.
   - `select_tasks.py` sinh `task_plan.json` theo tiêu chí ghi trong docstring (độ khó τ² gốc, độ dài kịch bản,
     phân tầng, seed). `task_plan.json` hiện là ĐỀ XUẤT 20 task (12 retail + 8 airline) + 1 practice.
   - Admin (`/admin`, đăng nhập bằng token): tiến độ theo task × kiểu gõ, chi phí/token, cảnh báo cấu hình,
@@ -51,7 +56,8 @@ Thử không tốn API: `NCKH_AGENT_LLM_ARGS='{"temperature":0,"mock_response":"
 
 ## Test
 ```bash
-cd SEATauBench && python -m pytest <web>/viet_gym/test_viet_gym_env.py <web>/app/tests/test_app.py -q
+cd SEATauBench && python -m pytest <repo>/viet_gym/test_viet_gym_env.py <repo>/app/tests/test_app.py \
+    <repo>/scripts/vietnamize/test_vietnamize.py -q        # ~8 phút, không gọi API
 # chạy test app trên Postgres thật (XÓA các bảng trong DB đó):
 NCKH_TEST_DATABASE_URL=postgresql://... python -m pytest <web>/app/tests/test_app.py -q
 ```
@@ -59,6 +65,6 @@ NCKH_TEST_DATABASE_URL=postgresql://... python -m pytest <web>/app/tests/test_ap
 ## Chưa làm / cần quyết
 - Consent là BẢN NHÁP (thời hạn lưu, thù lao, tên nhà cung cấp LLM chưa điền); cần GVHD duyệt.
 - Chưa chốt agent model; chưa có SSE (agent trả lời một lần khi xong lượt).
-- Script Việt hóa tên/địa chỉ task (phần c) chưa có: task hiện vẫn có tên kiểu "Yusuf Rossi".
+- Việt hóa: retail xong (overlay, chưa bật trên web); airline chưa làm.
 - Env sống trong RAM: restart server làm hội thoại dở không tiếp tục được (`lost_session`), nhưng lịch sử tới
   lượt cuối vẫn còn trong bảng `runs` (status `partial`). Render free ngủ/deploy lại → dùng gói trả phí khi thu thật.

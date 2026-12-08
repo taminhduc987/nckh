@@ -23,6 +23,13 @@
 8. **Không dùng mốc thời gian lịch** ("tuần 1", ước lượng ngày). Lập kế hoạch theo đầu việc Đức giao cho AI.
 9. Khi chốt quyết định, kết thúc bằng một dòng `QUYẾT ĐỊNH: ...` để Đức chép vào `decision_log.md`.
 
+## 2b. Phân công thư mục (mỗi người giao việc cho AI riêng, KHÔNG sửa thư mục của người khác)
+- `app/`, `viet_gym/`, `scripts/vietnamize/`, `docs/data_contract.md`, `render.yaml`, `Dockerfile`: web thu dữ liệu + chấm điểm (Đức / "AI A").
+- `analysis/`: phân tích thống kê (Cường). Đọc export theo `docs/data_contract.md`; **giữ ổn định schema export** (test khóa cột).
+- `sim/`: chạy simulated users (Hưng).
+- `docs/ethics/`: consent, IRB, quy định dữ liệu (Quỳnh).
+- Làm việc qua branch + PR, không push thẳng `main` (push `main` = Render deploy).
+
 ## 3. Cấu trúc repo
 - `viet_gym/viet_gym_env.py`: `VietUserGymEnv(UserGymEnv)`, dựng orchestrator giống hệt `build_text_orchestrator` (đường của `tau2 run --lang-id vi`).
 - `viet_gym/test_viet_gym_env.py`: test parity với `tau2 run --lang-id vi`, kèm test e2e bằng mock LLM.
@@ -30,9 +37,13 @@
   - `main.py`: luồng mã tham gia → consent → khảo sát → task → câu hỏi sau task → mã thù lao (HMAC). Có `/withdraw` để xóa dữ liệu. Admin: `/admin/login` (cookie), `/admin`, `/admin/codes` (mã + thù lao + đã trả), export zip CSV/JSONL/runs (pid đã salt). Trần chi phí `NCKH_BUDGET_USD`. `/healthz`.
   - `settings.py`: toàn bộ config qua biến môi trường `NCKH_*` (xem file).
   - `runtime.py`: EnvManager, mỗi phiên giữ env trong RAM, có idle reaper.
-  - `assignment.py`: xoay vòng task, gán kiểu gõ ABBA/BAAB.
+  - `assignment.py`: xoay vòng task; kiểu gõ gắn với task (đổi sau mỗi vòng) nên mỗi task gặp cả hai điều kiện, thứ tự ABBA/BAAB. Cân bằng chính xác khi số người là bội của 10 (20 task, 4 task/người).
   - `textstats.py`: tỉ lệ dấu, lọc PII, gỡ token `###`.
-  - `score_runs.py`: chấm offline (`--db $DATABASE_URL`). `select_tasks.py` sinh `task_plan.json`: hiện là **đề xuất** 20 task (12 retail, 8 airline) + practice retail/73, Đức chưa duyệt.
+  - `score_runs.py`: chấm offline bằng evaluator gốc (`viet_gym/scoring.py`): DB + ACTION + COMMUNICATE + NL_ASSERTION, judge cấu hình được (`--judge-llm`/`NCKH_JUDGE_LLM`, mặc định upstream `azure/gpt-4.1-mini`; `stub` = không gọi API). Ghi `sessions.reward` + bảng `scores`. `--tau2-results` chấm lại run mô phỏng **cùng judge**. Luôn in ước tính chi phí, cần `--yes` mới gọi API.
+  - `pilot.py`: pilot end-to-end qua đúng luồng web, agent LLM thật + user simulator gốc (không có người thật). Không `--yes` thì chỉ ước tính chi phí.
+- `viet_gym/scoring.py`, `viet_gym/verify_gold.py`: gold trajectory vi đạt 114/114 retail, 50/50 airline; đánh dấu task `passive_db_pass` (agent thụ động vẫn đạt DB) vào `task_plan.json`.
+- `scripts/vietnamize/`: Việt hóa tên/địa chỉ retail DB + 114 task thành overlay `TAU2_DATA_DIR` (không sửa SEATauBench); gold vẫn 114/114. Docker build sẵn ở `/opt/nckh_vi_data` (chỉ dùng khi đặt `TAU2_DATA_DIR`).
+- `docs/data_contract.md`: hợp đồng schema export (v1.0). `select_tasks.py` sinh `task_plan.json`: hiện là **đề xuất** 20 task (12 retail, 8 airline) + practice retail/73, Đức chưa duyệt.
   - `templates/`, `static/`: UI v2 (không dùng font hay CDN ngoài để không lộ IP người tham gia).
 - `Dockerfile`, `render.yaml`: deploy Render (Docker, free plan, `NCKH_DEMO=1`).
 
@@ -41,8 +52,8 @@ Xem chi tiết trong `README.md`. Tóm tắt:
 ```bash
 git clone https://github.com/SEACrowd/SEATauBench && cd SEATauBench && git checkout 312f3e6
 uv venv -p 3.12 && uv pip install -e ".[gym]" fastapi jinja2 python-multipart uvicorn pytest httpx "psycopg[binary,pool]"
-# Test (12 test, không tốn API nhờ mock_response; thêm NCKH_TEST_DATABASE_URL=... để chạy app test trên Postgres):
-python -m pytest <repo>/viet_gym/test_viet_gym_env.py <repo>/app/tests/test_app.py -q
+# Test (không tốn API nhờ mock_response/judge stub; ~8 phút vì kiểm gold 164 task + overlay; thêm NCKH_TEST_DATABASE_URL=... để chạy app test trên Postgres):
+python -m pytest <repo>/viet_gym/test_viet_gym_env.py <repo>/app/tests/test_app.py <repo>/scripts/vietnamize/test_vietnamize.py -q
 # Chạy local ở chế độ demo (agent giả):
 NCKH_DEMO=1 SEATAU_DIR=$PWD uvicorn main:app --app-dir <repo>/app --workers 1 --port 8000
 ```
@@ -59,7 +70,8 @@ NCKH_DEMO=1 SEATAU_DIR=$PWD uvicorn main:app --app-dir <repo>/app --workers 1 --
 4. **Observation trả cả lịch sử.** → `info["agent_messages"]` chỉ lấy các message sau `UserMessage` cuối.
 
 ## 6. Quyết định đã chốt / đang đề xuất
-- Chấm **offline** bằng `score_runs.py`: 112/114 task retail có `NL_ASSERTION`, cần LLM judge (`azure/gpt-4.1-mini` mặc định), nên web để `SCORE_ONLINE=0`.
+- Chấm **offline** bằng `score_runs.py`: 112/114 task retail có `NL_ASSERTION` trong reward_basis (thực tế 40 task có assertion, cần LLM judge `azure/gpt-4.1-mini` mặc định), nên web để `SCORE_ONLINE=0`. Airline: DB + COMMUNICATE, không cần judge.
+- Sim và real phải chấm cùng judge + cùng `TAU2_DATA_DIR`.
 - UI v2 (commit `0b9521c`) là **bản ứng viên để đóng băng** trước pilot. Không đổi UI trong lúc thu dữ liệu, vì sẽ thành confound.
 - Gán kiểu gõ **trong-chủ-thể** (`NCKH_TYPING_MODE=assigned`, ABBA/BAAB): mới là **đề xuất, Đức chưa chốt**.
 - Consent hiện là bản nháp `v0.1-draft`.
@@ -67,7 +79,7 @@ NCKH_DEMO=1 SEATAU_DIR=$PWD uvicorn main:app --app-dir <repo>/app --workers 1 --
 ## 7. Việc còn mở
 - Chọn agent model.
 - Consent chính thức và IRB/chấp thuận đạo đức (hỏi GVHD).
-- Script Việt hóa task (phần c). Task hiện còn tên kiểu "Yusuf Rossi".
+- Việt hóa: retail đã có script (chờ Đức duyệt quy ước tên/địa chỉ); airline chưa làm.
 - Duyệt `task_plan.json` đề xuất (5/20 task là kiểu "agent phải từ chối/không ghi DB": agent thụ động vẫn đạt DB reward).
 - Host thu thật: code đã hỗ trợ Postgres; Đức cần tạo DB (đề xuất Neon free, Singapore) + chọn gói Render (free ngủ 15 phút).
 - Hướng dẫn user simulator tiếng Việt (b), script thống kê (d), improved simulator (e).

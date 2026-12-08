@@ -75,9 +75,19 @@ def build_run_config(task_plan: dict) -> tuple[str, dict]:
         "tasks_per_participant": settings.TASKS_PER_PARTICIPANT,
         "task_plan": task_plan,
         "asset_sha256_16": assets,
+        "vietnamize": _vietnamize_info(),
     }
     h = hashlib.sha256(json.dumps(cfg, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
     return h, cfg
+
+
+def _vietnamize_info() -> dict | None:
+    """Nếu TAU2_DATA_DIR là overlay Việt hóa (scripts/vietnamize), ghi phiên bản + seed + hash vào run_config."""
+    p = DATA_DIR / "nckh_vietnamize_manifest.json"
+    if not p.exists():
+        return None
+    m = json.loads(p.read_text(encoding="utf-8"))
+    return {k: m.get(k) for k in ("version", "seed", "domain", "lang", "out", "vi_names_sha256")}
 
 
 class Live:
