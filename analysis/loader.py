@@ -40,6 +40,28 @@ from .metrics import compute_task_pass_k, diacritic_ratio, is_successful, summar
 
 NORMAL_END_REASONS = frozenset({"user_end", "agent_end", "max_steps", "user_stop", "agent_stop"})
 
+# Tasks where a passive agent still passes DB check (docs/data_contract.md §5)
+KNOWN_PASSIVE_DB_PASS = frozenset(
+    {"retail:67", "airline:41", "airline:36", "airline:1", "airline:45"}
+)
+
+CONDITION_ALIASES = {
+    "co_dau": "co_dau",
+    "khong_dau": "khong_dau",
+    "tu_nhien": "tu_nhien",
+    "default": "default",
+    # Aliases from sim/interface.py (feat/sim-vi-guidelines-rq6)
+    "diacritics": "co_dau",
+    "no_diacritics": "khong_dau",
+    "natural": "tu_nhien",
+}
+
+
+def normalize_condition(cond: Any) -> str:
+    s = str(cond or "default").strip().lower()
+    return CONDITION_ALIASES.get(s, s)
+
+
 UNIFIED_COLUMNS = [
     "episode_id",
     "source",               # "sim" | "real"
@@ -50,6 +72,7 @@ UNIFIED_COLUMNS = [
     "domain",               # retail | airline
     "task_id",              # string id within domain, e.g. "67"
     "task_key",             # "{domain}:{task_id}", e.g. "retail:67"
+    "passive_db_pass",      # 1 if passive agent passes DB check (data_contract §5), 0 else
     "condition",            # co_dau | khong_dau | tu_nhien | default
     "trial_id",             # trial index (sim) or position (real)
     "position",             # 1..k for real, NaN for sim
@@ -58,6 +81,13 @@ UNIFIED_COLUMNS = [
     "end_reason",
     "reward",               # float in [0, 1] or NaN if unscored
     "success",              # 1.0 if is_successful(reward), 0.0 else, NaN if unscored
+    "eval_type",            # all | env (from scores.csv)
+    "judge_llm",            # NL_ASSERTION judge model (from scores.csv)
+    "reward_basis",         # e.g. DB,NL_ASSERTION
+    "db_reward",
+    "nl_reward",
+    "communicate_reward",
+    "language_correctness",
     "n_user_turns",
     "mean_diacritic_ratio", # manipulation check metric (0..1)
     "mean_chars_per_turn",
@@ -81,8 +111,10 @@ UNIFIED_COLUMNS = [
     "satisfaction",
     "scenario_clear",
     "followed_typing",
-    # Reproducibility metadata
+    # Reproducibility metadata (data_contract §3-4)
     "seatau_commit",
+    "tau2_data_dir",
+    "schema_version",
     "config_hash",
 ]
 
@@ -208,16 +240,22 @@ def load_real_export(
     *,
     include_practice: bool = False,
     only_completed: bool = False,
+    allow_stub_judge: bool = False,
 ) -> pd.DataFrame:
-    """Load real-user sessions from a web `/admin/export` zip or directory."""
+    """Load real-user sessions from a web `/admin/export` zip or directory (data_contract v1.0)."""
     with _ExportReader(path) as reader:
+        schema_version = (
+            reader.read_text("SCHEMA_VERSION").strip() if reader.exists("SCHEMA_VERSION") else "0.9"
+        )
         sessions = reader.read_table("sessions")
         participants = reader.read_table("participants")
         turns = reader.read_table("turns")
         post_task = reader.read_table("post_task")
+        scores = reader.read_table("scores")  # data_contract v1.0
         run_configs = reader.read_table("run_config")
 
         cfg_by_hash: dict[str, dict[str, Any]] = {}
+        passive_keys = set(KNOWN_PASSIVE_DB_PASS)
         for rc in run_configs:
             raw_cfg = rc.get("config_json")
             if isinstance(raw_cfg, str):
@@ -226,9 +264,14 @@ def load_real_export(
                 except json.JSONDecodeError:
                     raw_cfg = {}
             cfg_by_hash[str(rc.get("config_hash", ""))] = raw_cfg or {}
+            tp = (raw_cfg or {}).get("task_plan") or {}
+            for t in tp.get("tasks") or []:
+                if t.get("passive_db_pass"):
+                    passive_keys.add(f"{t['domain']}:{t['task_id']}")
 
         part_by_pid = {str(p.get("pid")): p for p in participants if p.get("pid")}
         post_by_sid = {str(p.get("session_id")): p for p in post_task if p.get("session_id")}
+        score_by_sid = {str(sc.get("session_id")): sc for sc in scores if sc.get("session_id")}
 
         turns_by_sid: dict[str, list[dict[str, Any]]] = {}
         for t in turns:
@@ -245,23 +288,30 @@ def load_real_export(
             pid = str(s["participant"])
             domain = str(s["domain"])
             task_id = str(s["task_id"])
+            task_key = f"{domain}:{task_id}"
             end_reason = s.get("end_reason") or ""
             completed = int(end_reason in NORMAL_END_REASONS)
             if only_completed and not completed:
                 continue
 
-            reward = _safe_float(s.get("reward"))
-            # Fallback: if session reward is missing, check runs/<sid>.json reward_info
+            sc = score_by_sid.get(sid, {})
+            judge_llm = str(sc.get("judge_llm") or "")
+            if judge_llm == "stub" and not allow_stub_judge:
+                # Per docs/data_contract.md §3: stub judge is invalid for analysis
+                reward = float("nan")
+            else:
+                reward = _safe_float(sc.get("reward")) if sc.get("reward") not in (None, "") else _safe_float(s.get("reward"))
+
+            # Fallback: if session & scores reward are missing, check runs/<sid>.json reward_info
             run_json_rel = f"runs/{sid}.json"
-            run_obj: dict[str, Any] | None = None
-            if np.isnan(reward) and reader.exists(run_json_rel):
+            if np.isnan(reward) and judge_llm != "stub" and reader.exists(run_json_rel):
                 try:
                     run_obj = json.loads(reader.read_text(run_json_rel))
                     ri = run_obj.get("reward_info") or {}
                     if "reward" in ri and ri["reward"] is not None:
                         reward = _safe_float(ri["reward"])
                 except Exception:
-                    run_obj = None
+                    pass
 
             s_turns = turns_by_sid.get(sid, [])
             dr_vals = [_safe_float(t.get("diacritic_ratio")) for t in s_turns]
@@ -300,8 +350,9 @@ def load_real_export(
                     "participant_id": pid,
                     "domain": domain,
                     "task_id": task_id,
-                    "task_key": f"{domain}:{task_id}",
-                    "condition": str(s.get("typing_condition") or "tu_nhien"),
+                    "task_key": task_key,
+                    "passive_db_pass": int(task_key in passive_keys),
+                    "condition": normalize_condition(s.get("typing_condition") or "tu_nhien"),
                     "trial_id": _safe_int(s.get("position")),
                     "position": _safe_int(s.get("position")),
                     "is_practice": is_prac,
@@ -309,6 +360,13 @@ def load_real_export(
                     "end_reason": end_reason,
                     "reward": reward,
                     "success": is_successful(reward),
+                    "eval_type": sc.get("eval_type") or "",
+                    "judge_llm": judge_llm,
+                    "reward_basis": sc.get("reward_basis") or "",
+                    "db_reward": _safe_float(sc.get("db_reward")),
+                    "nl_reward": _safe_float(sc.get("nl_reward")),
+                    "communicate_reward": _safe_float(sc.get("communicate_reward")),
+                    "language_correctness": _safe_float(sc.get("language_correctness")),
                     "n_user_turns": _safe_float(s.get("n_user_turns"))
                     if s.get("n_user_turns") not in (None, "")
                     else float(len(s_turns)),
@@ -333,7 +391,9 @@ def load_real_export(
                     "satisfaction": _safe_float(post.get("satisfaction")),
                     "scenario_clear": post.get("scenario_clear"),
                     "followed_typing": post.get("followed_typing"),
-                    "seatau_commit": cfg.get("seatau_commit", ""),
+                    "seatau_commit": sc.get("seatau_commit") or cfg.get("seatau_commit", ""),
+                    "tau2_data_dir": sc.get("tau2_data_dir") or "",
+                    "schema_version": schema_version,
                     "config_hash": cfg_hash,
                 }
             )
@@ -375,13 +435,16 @@ def _load_tau2_results_file(
     user_llm = str(m.get("user_model_id") or m.get("user_llm") or user_info.get("llm") or "unknown_sim")
     model_family = str(m.get("model_family") or _infer_model_family(user_llm))
     agent_llm = str(m.get("agent_llm") or agent_info.get("llm") or "")
-    condition = str(m.get("condition") or "default")
+    condition = normalize_condition(m.get("condition") or m.get("typing_condition") or "default")
     seatau_commit = str(m.get("seatau_commit") or info.get("git_commit") or "")
     config_hash = str(m.get("config_hash") or "")
+    judge_llm = str(m.get("judge_llm") or "")
+    tau2_data_dir = str(m.get("tau2_data_dir") or "")
 
     rows: list[dict[str, Any]] = []
     for idx, sim in enumerate(raw.get("simulations") or []):
         task_id = str(sim.get("task_id"))
+        task_key = f"{domain}:{task_id}"
         trial = sim.get("trial")
         if trial is None:
             trial = idx
@@ -405,7 +468,8 @@ def _load_tau2_results_file(
                 "participant_id": f"sim:{user_llm}:{condition}:t{trial}",
                 "domain": domain,
                 "task_id": task_id,
-                "task_key": f"{domain}:{task_id}",
+                "task_key": task_key,
+                "passive_db_pass": int(task_key in KNOWN_PASSIVE_DB_PASS),
                 "condition": condition,
                 "trial_id": int(trial),
                 "position": float("nan"),
@@ -414,6 +478,13 @@ def _load_tau2_results_file(
                 "end_reason": term,
                 "reward": reward,
                 "success": is_successful(reward),
+                "eval_type": str(m.get("eval_type") or "all"),
+                "judge_llm": judge_llm,
+                "reward_basis": ",".join(ri.get("reward_basis") or []) if isinstance(ri.get("reward_basis"), list) else str(ri.get("reward_basis") or ""),
+                "db_reward": _safe_float((ri.get("db_check") or {}).get("db_reward") if isinstance(ri.get("db_check"), dict) else None),
+                "nl_reward": float("nan"),
+                "communicate_reward": float("nan"),
+                "language_correctness": float("nan"),
                 "n_user_turns": ustats["n_user_turns"],
                 "mean_diacritic_ratio": ustats["mean_diacritic_ratio"],
                 "mean_chars_per_turn": ustats["mean_chars_per_turn"],
@@ -437,10 +508,27 @@ def _load_tau2_results_file(
                 "scenario_clear": None,
                 "followed_typing": None,
                 "seatau_commit": seatau_commit,
+                "tau2_data_dir": tau2_data_dir,
+                "schema_version": "tau2-results",
                 "config_hash": config_hash,
             }
         )
     return rows
+
+
+def check_sim_real_parity(df: pd.DataFrame) -> dict[str, Any]:
+    """Verify scoring parity between sim and real per `docs/data_contract.md` §3."""
+    real = df[df["source"] == "real"]
+    sim = df[df["source"] == "sim"]
+    warnings_list: list[str] = []
+
+    for col in ("seatau_commit", "judge_llm", "tau2_data_dir", "agent_llm"):
+        r_vals = sorted({str(v) for v in real[col].dropna().unique() if str(v)})
+        s_vals = sorted({str(v) for v in sim[col].dropna().unique() if str(v)})
+        if r_vals and s_vals and set(r_vals) != set(s_vals):
+            warnings_list.append(f"Parity mismatch on `{col}`: real={r_vals} vs sim={s_vals}")
+
+    return {"ok": len(warnings_list) == 0, "warnings": warnings_list}
 
 
 def load_sim_results(paths: str | Path | Sequence[str | Path]) -> pd.DataFrame:

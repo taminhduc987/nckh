@@ -115,9 +115,10 @@ conditions:
     prompt_file: null
     description: "Hướng dẫn mặc định của SEATauBench (`tau2 run --lang-id vi`, không chỉnh sửa)."
 
-# Tập pilot 2 task (1 retail + 1 airline, lấy 2 task đầu tiên từ app/task_plan.json)
+# Tập pilot 2 task (1 retail + 1 airline, chọn task KHÔNG phải passive_db_pass trong task_plan.json)
+# Lưu ý: retail/67 có passive_db_pass=true (theo docs/data_contract.md §5), nên dùng retail/7 + airline/17
 pilot_tasks:
   - domain: "retail"
-    task_id: "67"
+    task_id: "7"
   - domain: "airline"
     task_id: "17"
