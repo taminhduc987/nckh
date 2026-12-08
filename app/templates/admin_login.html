@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block step %}{% endblock %}
+{% block wrapclass %}narrow center{% endblock %}
+{% block body %}
+<h1>Admin</h1>
+<form method="post" action="/admin/login" class="card stack">
+  <label class="field"><span>Admin token</span><input name="token" type="password" required autocomplete="current-password"></label>
+  {% if error %}<p class="err">{{ error }}</p>{% endif %}
+  <button type="submit" class="btn">Đăng nhập</button>
+</form>
+{% endblock %}

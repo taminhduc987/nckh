@@ -4,11 +4,13 @@ Chạy local:  cd <SEATauBench> && SEATAU_DIR=$PWD NCKH_ADMIN_TOKEN=... \
              uvicorn main:app --app-dir <đường dẫn>/web/app --workers 1
 (BẮT BUỘC 1 worker: env sống trong RAM của process.)
 """
+import csv
 import hashlib
 import hmac
 import io
 import json
 import secrets
+import sys
 import threading
 import time
 import zipfile
@@ -23,16 +25,23 @@ from pydantic import BaseModel, Field
 import settings
 from assignment import COND_DAU, COND_KHONG_DAU, assign
 from db import DB
-from runtime import STOP_TOKEN, EnvManager, build_run_config
+from runtime import STOP_TOKEN, EnvManager, build_run_config, usage_totals
 from textstats import diacritic_ratio, find_pii, sanitize_user_text
 
+# tau2 log ở mức INFO in nguyên văn tin nhắn người tham gia ra log server -> chỉ giữ WARNING trở lên
+logger.remove()
+logger.add(sys.stderr, level=settings.LOG_LEVEL)
+
 TASK_PLAN = json.loads(settings.TASK_PLAN.read_text(encoding="utf-8"))
-RUNS_DIR = settings.DATA_OUT / "runs"
-RUNS_DIR.mkdir(parents=True, exist_ok=True)
-db = DB(settings.DATA_OUT / "nckh.sqlite3")
+db = DB(settings.DATABASE_URL)
 CONFIG_HASH, CONFIG = build_run_config(TASK_PLAN)
 db.save_config(CONFIG_HASH, CONFIG)
 envs = EnvManager()
+_codes_lock = threading.Lock()
+# Env sống trong RAM: phiên đang dở lúc process trước tắt không thể tiếp tục -> đánh dấu ngay khi khởi động
+# (bản 'partial' trong bảng runs vẫn được giữ để phân tích).
+db.exec("UPDATE sessions SET ended_at=?, end_reason='lost_session' WHERE started_at IS NOT NULL AND ended_at IS NULL",
+        (time.time(),))
 
 app = FastAPI(title="NCKH - thu thập hội thoại", docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=settings.APP_DIR / "static"), name="static")
@@ -75,17 +84,39 @@ def scenario_view(task) -> dict:
 
 
 def finalize(sid: str, end_reason: str, info: dict | None = None, reward: float | None = None):
+    """Kết thúc phiên: lưu SimulationRun đầy đủ (cùng định dạng `tau2 run`) vào bảng runs."""
     live = envs.get(sid)
     run = live.env.simulation_run if live else None
-    path = None
-    cost = None
+    u = {"agent_cost": None, "prompt_tokens": None, "completion_tokens": None}
     if run is not None:
-        path = RUNS_DIR / f"{sid}.json"
-        path.write_text(run.model_dump_json(indent=2), encoding="utf-8")
-        cost = run.agent_cost
-    db.exec("UPDATE sessions SET ended_at=?, end_reason=?, reward=?, agent_cost=?, run_path=? WHERE id=?",
-            (time.time(), end_reason, reward, cost, path.name if path else None, sid))
+        db.save_run(sid, "final", run.model_dump_json())
+        u = usage_totals(run.messages)
+    db.exec("UPDATE sessions SET ended_at=?, end_reason=?, reward=?, agent_cost=COALESCE(?, agent_cost), "
+            "prompt_tokens=COALESCE(?, prompt_tokens), completion_tokens=COALESCE(?, completion_tokens), "
+            "run_path=? WHERE id=? AND ended_at IS NULL",
+            (time.time(), end_reason, reward, u["agent_cost"], u["prompt_tokens"], u["completion_tokens"],
+             "db:runs" if run is not None else None, sid))
     envs.drop(sid)
+
+
+def save_partial(sid: str, live, obs_msgs):
+    """Sau mỗi lượt: lưu lịch sử hiện có + chi phí, để không mất dữ liệu nếu server restart giữa chừng."""
+    msgs = [m.model_dump(mode="json") for m in obs_msgs]
+    db.save_run(sid, "partial", json.dumps({"partial": True, "messages": msgs}, ensure_ascii=False))
+    u = usage_totals(obs_msgs)
+    db.exec("UPDATE sessions SET agent_cost=?, prompt_tokens=?, completion_tokens=? WHERE id=?",
+            (u["agent_cost"], u["prompt_tokens"], u["completion_tokens"], sid))
+    return u
+
+
+def total_cost() -> float:
+    return db.one("SELECT COALESCE(SUM(agent_cost), 0) c FROM sessions")["c"] or 0.0
+
+
+def set_code_cookie(request: Request, resp, code: str):
+    resp.set_cookie(COOKIE, code, httponly=True, samesite="lax", max_age=6 * 3600,
+                    secure=request.url.scheme == "https")
+    return resp
 
 
 def next_session(code: str):
@@ -109,17 +140,22 @@ def login(request: Request, code: str = Form(...)):
     p = db.one("SELECT * FROM participants WHERE code=?", (code,))
     if not p or p["withdrawn_at"]:
         return page(request, "login.html", error="Mã không hợp lệ.")
-    r = RedirectResponse("/flow", status_code=303)
-    r.set_cookie(COOKIE, code, httponly=True, samesite="lax", max_age=6 * 3600)
-    return r
+    return set_code_cookie(request, RedirectResponse("/flow", status_code=303), code)
 
 
 def _create_participants(n: int) -> list[str]:
+    with _codes_lock:  # idx phải liên tục, không trùng (quyết định task + kiểu gõ)
+        return _create_participants_locked(n)
+
+
+def _create_participants_locked(n: int) -> list[str]:
     mx = db.one("SELECT MAX(idx) m FROM participants")["m"]
     start = 0 if mx is None else mx + 1  # (không dùng `or -1`: idx 0 sẽ bị lặp)
     codes = []
     for i in range(start, start + n):
         code = secrets.token_hex(4).upper()
+        while db.one("SELECT 1 x FROM participants WHERE code=?", (code,)):
+            code = secrets.token_hex(4).upper()
         db.exec("INSERT INTO participants (code, idx, created_at) VALUES (?,?,?)", (code, i, time.time()))
         pr = TASK_PLAN["practice"]
         db.exec("INSERT INTO sessions (id, participant, config_hash, domain, task_id, position, is_practice, "
@@ -135,14 +171,18 @@ def _create_participants(n: int) -> list[str]:
 
 
 @app.post("/demo/start")
-def demo_start():
+def demo_start(request: Request):
     """Chỉ có ở chế độ DEMO: tạo mã mới và đăng nhập luôn."""
     if not settings.DEMO:
         return HTMLResponse("Not found", status_code=404)
     code = _create_participants(1)[0]
-    r = RedirectResponse("/flow", status_code=303)
-    r.set_cookie(COOKIE, code, httponly=True, samesite="lax", max_age=6 * 3600)
-    return r
+    return set_code_cookie(request, RedirectResponse("/flow", status_code=303), code)
+
+
+@app.get("/healthz")
+def healthz():
+    db.one("SELECT 1 x")
+    return {"ok": True, "config": CONFIG_HASH, "live": envs.count()}
 
 
 @app.get("/flow")
@@ -171,7 +211,7 @@ def flow(request: Request):
 def consent_get(request: Request):
     if not me(request):
         return RedirectResponse("/", status_code=303)
-    return page(request, "consent.html", version=settings.CONSENT_VERSION, error=None)
+    return page(request, "consent.html", version=settings.CONSENT_VERSION, c=settings.CONSENT_FIELDS, error=None)
 
 
 @app.post("/consent")
@@ -182,7 +222,7 @@ async def consent_post(request: Request):
     form = await request.form()
     needed = ["c_agree", "c_no_pii"]
     if not all(form.get(k) == "on" for k in needed):
-        return page(request, "consent.html", version=settings.CONSENT_VERSION,
+        return page(request, "consent.html", version=settings.CONSENT_VERSION, c=settings.CONSENT_FIELDS,
                     error="Cần tick cả hai ô để tham gia.")
     db.exec("UPDATE participants SET consent_at=?, consent_version=? WHERE code=?",
             (time.time(), settings.CONSENT_VERSION, p["code"]))
@@ -239,12 +279,17 @@ def task_page(request: Request, sid: str):
         if s["started_at"]:  # server restart / mất env -> không khôi phục được hội thoại
             db.exec("UPDATE sessions SET ended_at=?, end_reason='lost_session' WHERE id=?", (time.time(), sid))
             return RedirectResponse("/flow", status_code=303)
+        if settings.BUDGET_USD > 0 and total_cost() >= settings.BUDGET_USD:
+            logger.warning("Đã chạm trần chi phí NCKH_BUDGET_USD, không mở phiên mới")
+            return page(request, "message.html", title="Tạm dừng",
+                        body="Nghiên cứu đang tạm dừng. Vui lòng liên hệ nhóm nghiên cứu.", retry=True)
         try:
             live, _ = envs.start(sid, s["domain"], s["task_id"])
         except RuntimeError:
             return page(request, "message.html", title="Hệ thống đang bận",
                         body="Đang có nhiều người tham gia cùng lúc. Vui lòng thử lại sau vài phút.", retry=True)
-        db.exec("UPDATE sessions SET started_at=?, config_hash=? WHERE id=?", (time.time(), CONFIG_HASH, sid))
+        db.exec("UPDATE sessions SET started_at=?, config_hash=?, agent_llm=? WHERE id=?",
+                (time.time(), CONFIG_HASH, settings.AGENT_LLM, sid))
     total = db.one("SELECT COUNT(*) c FROM sessions WHERE participant=? AND is_practice=0", (p["code"],))["c"]
     return page(request, "task.html", sid=sid, s=s, scenario=scenario_view(live.env._get_task()),
                 typing_text=TYPING_TEXT[s["typing_condition"]], domain_text=DOMAIN_TEXT.get(s["domain"], ""),
@@ -282,9 +327,19 @@ def api_message(request: Request, sid: str, body: MsgIn):
         live.n_turns += 1
         live.transcript.append(("user", text))
         live.transcript += [("agent", t) for t in info.get("agent_messages", [])]
-        db.exec("INSERT OR REPLACE INTO turns VALUES (?,?,?,?,?,?,?,?,?)",
-                (sid, live.n_turns, t0, len(text), diacritic_ratio(text), body.compose_ms, body.n_deletes,
-                 body.n_paste_blocked, latency))
+        prev_cost = live.cost
+        if done:
+            run = live.env.simulation_run
+            if run is not None:
+                live.cost = usage_totals(run.messages)["agent_cost"]
+        else:
+            live.cost = save_partial(sid, live, live.env._user.observation)["agent_cost"]
+        db.upsert("turns", {"session_id": sid, "turn": live.n_turns, "sent_at": t0, "n_chars": len(text),
+                            "diacritic_ratio": diacritic_ratio(text), "compose_ms": body.compose_ms,
+                            "n_deletes": body.n_deletes, "n_paste_blocked": body.n_paste_blocked,
+                            "agent_latency_ms": latency,
+                            "agent_cost": round(live.cost - prev_cost, 8)},
+                  ["session_id", "turn"])
         db.exec("UPDATE sessions SET n_user_turns=? WHERE id=?", (live.n_turns, sid))
         if done:
             run = live.env.simulation_run
@@ -310,7 +365,11 @@ def api_end(request: Request, sid: str):
     if not s or s["ended_at"] or live is None:
         return {"done": True}
     with live.busy:
-        _, reward, done, _, info = live.env.step(STOP_TOKEN)
+        reward = None
+        try:
+            _, reward, done, _, info = live.env.step(STOP_TOKEN)
+        except Exception:  # noqa: BLE001
+            logger.exception("end step failed")
         finalize(sid, "user_end", reward=reward if settings.SCORE_ONLINE else None)
     return {"done": True}
 
@@ -341,7 +400,8 @@ async def post_post(request: Request, sid: str):
     if any(ans[k] not in POST_FIELDS[k] for k in POST_FIELDS):
         return page(request, "post.html", sid=sid, fields=POST_FIELDS, error="Vui lòng trả lời tất cả câu hỏi.")
     ans["comment"] = (form.get("comment") or "")[:500]
-    db.exec("INSERT OR REPLACE INTO post_task VALUES (?,?,?)", (sid, json.dumps(ans, ensure_ascii=False), time.time()))
+    db.upsert("post_task", {"session_id": sid, "answers_json": json.dumps(ans, ensure_ascii=False),
+                            "created_at": time.time()}, ["session_id"])
     return RedirectResponse("/flow", status_code=303)
 
 
@@ -365,10 +425,9 @@ def withdraw(request: Request):
 
 
 def delete_participant(code: str):
-    for s in db.all("SELECT id, run_path FROM sessions WHERE participant=?", (code,)):
+    for s in db.all("SELECT id FROM sessions WHERE participant=?", (code,)):
         envs.drop(s["id"])
-        if s["run_path"]:
-            (RUNS_DIR / s["run_path"]).unlink(missing_ok=True)
+        db.exec("DELETE FROM runs WHERE session_id=?", (s["id"],))
         db.exec("DELETE FROM turns WHERE session_id=?", (s["id"],))
         db.exec("DELETE FROM post_task WHERE session_id=?", (s["id"],))
     db.exec("DELETE FROM sessions WHERE participant=?", (code,))
@@ -376,32 +435,132 @@ def delete_participant(code: str):
 
 
 # ---------------- admin ----------------
+ADMIN_COOKIE = "nckh_admin"
+
+
 def _admin_ok(request: Request) -> bool:
-    tok = request.headers.get("x-admin-token") or request.query_params.get("token") or ""
+    tok = (request.headers.get("x-admin-token") or request.cookies.get(ADMIN_COOKIE)
+           or request.query_params.get("token") or "")
     return bool(settings.ADMIN_TOKEN) and hmac.compare_digest(tok, settings.ADMIN_TOKEN)
+
+
+def _forbidden(request: Request):
+    if request.method == "GET":
+        return RedirectResponse("/admin/login", status_code=303)
+    return HTMLResponse("Forbidden", status_code=403)
+
+
+@app.get("/admin/login", response_class=HTMLResponse)
+def admin_login_get(request: Request):
+    return page(request, "admin_login.html", error=None)
+
+
+@app.post("/admin/login")
+def admin_login_post(request: Request, token: str = Form(...)):
+    if not (settings.ADMIN_TOKEN and hmac.compare_digest(token.strip(), settings.ADMIN_TOKEN)):
+        return page(request, "admin_login.html", error="Sai token.")
+    r = RedirectResponse("/admin", status_code=303)
+    r.set_cookie(ADMIN_COOKIE, token.strip(), httponly=True, samesite="strict", max_age=12 * 3600,
+                 secure=request.url.scheme == "https")
+    return r
+
+
+@app.post("/admin/logout")
+def admin_logout():
+    r = RedirectResponse("/admin/login", status_code=303)
+    r.delete_cookie(ADMIN_COOKIE)
+    return r
+
+
+def _n(x):
+    return x or 0
 
 
 @app.get("/admin", response_class=HTMLResponse)
 def admin(request: Request):
     if not _admin_ok(request):
-        return HTMLResponse("Forbidden", status_code=403)
+        return _forbidden(request)
     per_task = db.all("""SELECT domain, task_id, typing_condition, COUNT(*) n,
-        SUM(ended_at IS NOT NULL) ended, AVG(reward) mean_reward, SUM(agent_cost) cost
-        FROM sessions WHERE is_practice=0 GROUP BY domain, task_id, typing_condition ORDER BY domain, task_id""")
-    parts = db.one("""SELECT COUNT(*) n, SUM(consent_at IS NOT NULL) consented, SUM(finished_at IS NOT NULL) finished,
-        SUM(withdrawn_at IS NOT NULL) withdrawn FROM participants""")
-    total_cost = db.one("SELECT SUM(agent_cost) c FROM sessions")["c"] or 0
-    return page(request, "admin.html", per_task=per_task, parts=parts, total_cost=total_cost,
+        SUM(CASE WHEN end_reason IN ('user_end','agent_end','max_steps') THEN 1 ELSE 0 END) ended,
+        SUM(CASE WHEN end_reason IS NOT NULL AND end_reason NOT IN ('user_end','agent_end','max_steps')
+                 THEN 1 ELSE 0 END) failed,
+        AVG(reward) mean_reward, AVG(n_user_turns) mean_turns, SUM(agent_cost) cost
+        FROM sessions WHERE is_practice=0 GROUP BY domain, task_id, typing_condition
+        ORDER BY domain, task_id, typing_condition""")
+    parts = db.one("""SELECT COUNT(*) n,
+        SUM(CASE WHEN consent_at IS NOT NULL AND withdrawn_at IS NULL THEN 1 ELSE 0 END) consented,
+        SUM(CASE WHEN finished_at IS NOT NULL AND withdrawn_at IS NULL THEN 1 ELSE 0 END) finished,
+        SUM(CASE WHEN withdrawn_at IS NOT NULL THEN 1 ELSE 0 END) withdrawn,
+        SUM(CASE WHEN paid_at IS NOT NULL THEN 1 ELSE 0 END) paid FROM participants""")
+    reasons = db.all("""SELECT COALESCE(end_reason, CASE WHEN started_at IS NULL THEN 'chưa bắt đầu'
+        ELSE 'đang chạy' END) reason, COUNT(*) n FROM sessions GROUP BY 1 ORDER BY 2 DESC""")
+    tok = db.one("SELECT SUM(prompt_tokens) p, SUM(completion_tokens) c, COUNT(agent_cost) n_cost, "
+                 "AVG(CASE WHEN is_practice=0 AND end_reason IS NOT NULL THEN agent_cost END) avg_cost FROM sessions")
+    errors = db.all("SELECT id, domain, task_id, error FROM sessions WHERE error IS NOT NULL ORDER BY started_at DESC "
+                    "LIMIT 10")
+    return page(request, "admin.html", per_task=per_task, parts={k: _n(v) for k, v in parts.items()},
+                total_cost=total_cost(), budget=settings.BUDGET_USD, tok=tok, reasons=reasons, errors=errors,
+                warnings=settings.config_warnings(), db_kind=db.kind, agent_llm=settings.AGENT_LLM,
                 config_hash=CONFIG_HASH, config=json.dumps(CONFIG, indent=2, ensure_ascii=False),
-                live=envs.count(), token=request.query_params.get("token", ""))
+                live=envs.count(), max_live=settings.MAX_ACTIVE_SESSIONS)
+
+
+def _participant_rows():
+    return db.all("""SELECT p.code, p.idx, p.created_at, p.consent_at, p.finished_at, p.withdrawn_at, p.paid_at,
+        p.note,
+        SUM(CASE WHEN s.is_practice=0 THEN 1 ELSE 0 END) n_tasks,
+        SUM(CASE WHEN s.is_practice=0 AND s.ended_at IS NOT NULL THEN 1 ELSE 0 END) n_done
+        FROM participants p LEFT JOIN sessions s ON s.participant=p.code
+        GROUP BY p.code, p.idx, p.created_at, p.consent_at, p.finished_at, p.withdrawn_at, p.paid_at, p.note
+        ORDER BY p.idx""")
+
+
+def _status(r) -> str:
+    if r["withdrawn_at"]:
+        return "rút lui"
+    if r["paid_at"]:
+        return "đã trả thù lao"
+    if r["finished_at"]:
+        return "hoàn thành"
+    if r["consent_at"]:
+        return "đang làm"
+    return "chưa dùng"
+
+
+@app.get("/admin/codes", response_class=HTMLResponse)
+def admin_codes_page(request: Request):
+    if not _admin_ok(request):
+        return _forbidden(request)
+    rows = _participant_rows()
+    for r in rows:
+        r["status"] = _status(r)
+        r["payout"] = payout_code(r["code"]) if r["finished_at"] and not r["withdrawn_at"] else ""
+    new = [c for c in request.query_params.get("new", "").split(",") if c]
+    return page(request, "admin_codes.html", rows=rows, new=new)
+
+
+@app.get("/admin/codes.csv")
+def admin_codes_csv(request: Request):
+    """Danh sách mã để phát cho người tham gia (dữ liệu vận hành, KHÔNG đưa vào bộ dữ liệu chia sẻ)."""
+    if not _admin_ok(request):
+        return _forbidden(request)
+    rows = _participant_rows()
+    out = [{"code": r["code"], "idx": r["idx"], "status": _status(r), "n_done": _n(r["n_done"]),
+            "n_tasks": _n(r["n_tasks"]),
+            "payout_code": payout_code(r["code"]) if r["finished_at"] and not r["withdrawn_at"] else "",
+            "paid_at": _iso(r["paid_at"]), "note": r["note"] or ""} for r in rows]
+    return _csv_response(out, "nckh_codes.csv")
 
 
 @app.post("/admin/codes")
-def admin_codes(request: Request, n: int = Form(...)):
+async def admin_codes(request: Request, n: int = Form(...)):
     if not _admin_ok(request):
         return HTMLResponse("Forbidden", status_code=403)
     n = max(1, min(n, 200))
-    return JSONResponse({"codes": _create_participants(n)})
+    codes = _create_participants(n)
+    if request.headers.get("x-admin-token"):  # gọi bằng script/curl
+        return JSONResponse({"codes": codes})
+    return RedirectResponse("/admin/codes?new=" + ",".join(codes), status_code=303)
 
 
 @app.get("/admin/payout/{code}")
@@ -411,40 +570,117 @@ def admin_payout(request: Request, code: str):
     return {"code": code, "payout": payout_code(code.upper())}
 
 
+@app.post("/admin/paid/{code}")
+async def admin_paid(request: Request, code: str):
+    """Đánh dấu đã trả thù lao (chỉ lưu thời điểm, không lưu thông tin ngân hàng/tên)."""
+    if not _admin_ok(request):
+        return HTMLResponse("Forbidden", status_code=403)
+    form = await request.form()
+    db.exec("UPDATE participants SET paid_at=?, note=? WHERE code=?",
+            (time.time(), (form.get("note") or "")[:100], code.upper()))
+    if request.headers.get("x-admin-token"):
+        return {"ok": True}
+    return RedirectResponse("/admin/codes", status_code=303)
+
+
 @app.post("/admin/withdraw/{code}")
 def admin_withdraw(request: Request, code: str):
     if not _admin_ok(request):
         return HTMLResponse("Forbidden", status_code=403)
     delete_participant(code.upper())
-    return {"ok": True}
+    if request.headers.get("x-admin-token"):
+        return {"ok": True}
+    return RedirectResponse("/admin/codes", status_code=303)
+
+
+def _iso(ts):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ts)) if ts else ""
+
+
+def _csv_bytes(rows: list[dict]) -> bytes:
+    buf = io.StringIO()
+    cols = list(dict.fromkeys(k for r in rows for k in r)) if rows else []
+    w = csv.DictWriter(buf, fieldnames=cols)
+    w.writeheader()
+    for r in rows:
+        w.writerow({k: ("" if v is None else v) for k, v in r.items()})
+    return ("﻿" + buf.getvalue()).encode("utf-8")  # BOM: Excel đọc đúng tiếng Việt
+
+
+def _csv_response(rows, filename):
+    return StreamingResponse(io.BytesIO(_csv_bytes(rows)), media_type="text/csv; charset=utf-8",
+                             headers={"Content-Disposition": f"attachment; filename={filename}"})
+
+
+EXPORT_README = """Bộ dữ liệu NCKH: người dùng Việt thật x tool agent SEATauBench (đã ẩn danh)
+================================================================================
+pid          : mã giả = sha256(salt ngẫu nhiên MỖI LẦN export + mã tham gia)[:10]. Không truy ngược
+               được về mã tham gia / mã thù lao. pid KHÔNG ổn định giữa hai lần export.
+participants : khảo sát đầu (age_band, region, device, ime, habit, shop_freq), consent_version, finished.
+sessions     : 1 dòng = 1 task của 1 người. is_practice=1 là lượt thử (loại khỏi phân tích chính).
+               typing_condition: co_dau | khong_dau | tu_nhien. end_reason: user_end | agent_end | max_steps |
+               idle_timeout | lost_session | error:*. reward: điền bởi score_runs.py (chấm offline).
+               agent_cost (USD), prompt_tokens, completion_tokens: theo litellm. config_hash -> run_config.
+turns        : 1 dòng = 1 tin nhắn người tham gia. diacritic_ratio = tỉ lệ từ có dấu. compose_ms: thời gian
+               từ ký tự đầu tới lúc gửi. n_deletes: số lần xóa. n_paste_blocked: số lần dán bị chặn.
+               agent_latency_ms: thời gian agent trả lời lượt đó. (Không ghi từng phím.)
+post_task    : câu hỏi sau mỗi task chính (solved, satisfaction 1-5, scenario_clear, followed_typing, comment).
+run_config   : mọi tham số ảnh hưởng kết quả: commit SEATauBench, model agent + args (temperature...), seed,
+               lang_id, max_steps, task_plan, sha256 của policy/tools/db/tasks tiếng Việt.
+runs/        : SimulationRun JSON đầy đủ (cùng định dạng `tau2 run`) của phiên kết thúc bình thường.
+runs_partial/: lịch sử đến lượt cuối của phiên bị gián đoạn (lost_session...), {"partial": true, "messages": [...]}.
+Thời gian: epoch giây (UTC) và cột *_iso.
+"""
 
 
 @app.get("/admin/export")
 def admin_export(request: Request):
-    """Zip: run_config, bảng CSV/JSONL, và toàn bộ SimulationRun JSON. Không có mã tham gia thật:
-    thay bằng mã giả (pid) để dữ liệu chia sẻ không truy ngược được về mã thù lao."""
+    """Zip: README, run_config, bảng CSV + JSONL, và toàn bộ SimulationRun JSON (lấy từ DB).
+    Không có mã tham gia thật: thay bằng pid đã salt, để dữ liệu chia sẻ không truy ngược về mã thù lao."""
     if not _admin_ok(request):
-        return HTMLResponse("Forbidden", status_code=403)
+        return _forbidden(request)
     salt = secrets.token_hex(8)  # mỗi lần export một salt -> pid không ổn định giữa các lần chia sẻ
     pid = lambda c: hashlib.sha256((salt + c).encode()).hexdigest()[:10]  # noqa: E731
+    live_codes = {r["code"] for r in db.all("SELECT code FROM participants WHERE withdrawn_at IS NULL")}
+
+    participants = []
+    for r in db.all("SELECT * FROM participants WHERE withdrawn_at IS NULL ORDER BY idx"):
+        row = {"pid": pid(r["code"]), "consent_version": r["consent_version"],
+               "consent_iso": _iso(r["consent_at"]), "finished": int(r["finished_at"] is not None)}
+        row.update(json.loads(r["survey_json"] or "{}"))
+        participants.append(row)
+    sessions = []
+    for r in db.all("SELECT * FROM sessions ORDER BY participant, position"):
+        if r["participant"] not in live_codes:
+            continue
+        r = dict(r, participant=pid(r["participant"]), started_iso=_iso(r["started_at"]),
+                 ended_iso=_iso(r["ended_at"]))
+        r.pop("run_path", None)
+        sessions.append(r)
+    sids = {r["id"] for r in sessions}
+    turns = [dict(r, sent_iso=_iso(r["sent_at"])) for r in db.all("SELECT * FROM turns ORDER BY session_id, turn")
+             if r["session_id"] in sids]
+    post = []
+    for r in db.all("SELECT * FROM post_task ORDER BY session_id"):
+        if r["session_id"] in sids:
+            post.append({"session_id": r["session_id"], **json.loads(r["answers_json"]), "created_iso": _iso(r["created_at"])})
+    tables = {"participants": participants, "sessions": sessions, "turns": turns, "post_task": post}
+
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("README.txt", EXPORT_README)
         z.writestr("run_config.jsonl", "\n".join(json.dumps(r, ensure_ascii=False) for r in db.all("SELECT * FROM run_config")))
-        rows = db.all("SELECT * FROM participants WHERE withdrawn_at IS NULL")
-        z.writestr("participants.jsonl", "\n".join(json.dumps(
-            {"pid": pid(r["code"]), "survey": json.loads(r["survey_json"] or "null"),
-             "consent_version": r["consent_version"], "finished": r["finished_at"] is not None},
-            ensure_ascii=False) for r in rows))
-        sess = db.all("SELECT * FROM sessions")
-        z.writestr("sessions.jsonl", "\n".join(json.dumps(dict(r, participant=pid(r["participant"])),
-                                                         ensure_ascii=False) for r in sess))
-        z.writestr("turns.jsonl", "\n".join(json.dumps(r, ensure_ascii=False) for r in db.all("SELECT * FROM turns")))
-        z.writestr("post_task.jsonl", "\n".join(json.dumps(r, ensure_ascii=False) for r in db.all("SELECT * FROM post_task")))
-        for f in RUNS_DIR.glob("*.json"):
-            z.write(f, f"runs/{f.name}")
+        for name, rows in tables.items():
+            z.writestr(f"{name}.csv", _csv_bytes(rows))
+            z.writestr(f"{name}.jsonl", "\n".join(json.dumps(r, ensure_ascii=False) for r in rows))
+        for r in db.all("SELECT session_id, status, run_json FROM runs"):
+            if r["session_id"] in sids:
+                folder = "runs" if r["status"] == "final" else "runs_partial"
+                z.writestr(f"{folder}/{r['session_id']}.json", r["run_json"])
     buf.seek(0)
+    stamp = time.strftime("%Y%m%d-%H%M", time.gmtime())
     return StreamingResponse(buf, media_type="application/zip",
-                             headers={"Content-Disposition": f"attachment; filename=nckh_export_{CONFIG_HASH}.zip"})
+                             headers={"Content-Disposition": f"attachment; filename=nckh_export_{CONFIG_HASH}_{stamp}.zip"})
 
 
 # ---------------- idle reaper ----------------

@@ -1,6 +1,7 @@
 """Quản lý env đang chạy (mỗi session 1 VietUserGymEnv trong RAM) + run_config."""
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -20,13 +21,34 @@ def _sha(path: Path) -> str | None:
     return hashlib.sha256(path.read_bytes()).hexdigest()[:16] if path.exists() else None
 
 
+def _pkg_version(name: str) -> str:
+    try:
+        from importlib.metadata import version
+        return version(name)
+    except Exception:
+        return "unknown"
+
+
+def usage_totals(messages) -> dict:
+    """Tổng chi phí + token của agent trên danh sách message (AssistantMessage có cost/usage)."""
+    cost, pt, ct = 0.0, 0, 0
+    for m in messages:
+        if getattr(m, "role", None) != "assistant":
+            continue
+        cost += m.cost or 0.0
+        u = m.usage or {}
+        pt += u.get("prompt_tokens") or 0
+        ct += u.get("completion_tokens") or 0
+    return {"agent_cost": cost, "prompt_tokens": pt, "completion_tokens": ct}
+
+
 def build_run_config(task_plan: dict) -> tuple[str, dict]:
     """Mọi thứ ảnh hưởng tới kết quả. Đổi bất kỳ trường nào -> config_hash mới."""
     try:
         commit = subprocess.run(["git", "-C", str(settings.SEATAU_DIR), "rev-parse", "HEAD"],
                                 capture_output=True, text=True, check=True).stdout.strip()
     except Exception:
-        commit = "unknown"
+        commit = settings.SEATAU_COMMIT or "unknown"
     probe = VietUserGymEnv(domain="retail", task_id="0", lang_id=settings.LANG_ID,
                            agent_llm=settings.AGENT_LLM, agent_llm_args=settings.AGENT_LLM_ARGS,
                            seed=settings.SEED)
@@ -38,6 +60,10 @@ def build_run_config(task_plan: dict) -> tuple[str, dict]:
         assets[d] = {f: _sha(root / f) for f in ("policy.md", "tools.json", "db.json", "tasks.json")}
     cfg = {
         "seatau_commit": commit,
+        "app_commit": os.environ.get("RENDER_GIT_COMMIT") or os.environ.get("NCKH_APP_COMMIT") or "unknown",
+        "python": sys.version.split()[0],
+        "litellm": _pkg_version("litellm"),
+        "demo": settings.DEMO,
         "agent_llm": rc.llm_agent,
         "agent_llm_args": rc.llm_args_agent,
         "seed": rc.seed,
@@ -60,6 +86,7 @@ class Live:
         self.busy = threading.Lock()
         self.last_active = time.time()
         self.n_turns = 0
+        self.cost = 0.0  # chi phí agent tích lũy (USD) của phiên
         self.transcript: list[tuple[str, str]] = []  # (role, text) để hiển thị lại khi F5
 
 
