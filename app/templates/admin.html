@@ -2,22 +2,35 @@
 {% block step %}{% endblock %}
 {% block wrapclass %}wide{% endblock %}
 {% block body %}
-<h1>Admin</h1>
-<p class="muted small">Config <code>{{ config_hash }}</code> · {{ live }} phiên đang mở</p>
+<div class="inline" style="justify-content:space-between;align-items:center">
+  <h1 style="margin:0">Admin</h1>
+  <form method="post" action="/admin/logout"><button class="link" type="submit">Đăng xuất</button></form>
+</div>
+<p class="muted small">Config <code>{{ config_hash }}</code> · agent <code>{{ agent_llm }}</code> · DB {{ db_kind }} · {{ live }}/{{ max_live }} phiên đang mở</p>
+{% for w in warnings %}<p class="typing">⚠ {{ w }}</p>{% endfor %}
 <div class="admin-grid">
   <div class="stat"><b>{{ parts.n }}</b><span>Mã đã tạo</span></div>
-  <div class="stat"><b>{{ parts.consented or 0 }}</b><span>Đã đồng ý</span></div>
-  <div class="stat"><b>{{ parts.finished or 0 }}</b><span>Hoàn thành</span></div>
-  <div class="stat"><b>{{ parts.withdrawn or 0 }}</b><span>Rút lui</span></div>
-  <div class="stat"><b>${{ "%.2f"|format(total_cost) }}</b><span>Chi phí agent</span></div>
+  <div class="stat"><b>{{ parts.consented }}</b><span>Đã đồng ý</span></div>
+  <div class="stat"><b>{{ parts.finished }}</b><span>Hoàn thành</span></div>
+  <div class="stat"><b>{{ parts.paid }}</b><span>Đã trả thù lao</span></div>
+  <div class="stat"><b>{{ parts.withdrawn }}</b><span>Rút lui</span></div>
+  <div class="stat"><b>${{ "%.2f"|format(total_cost) }}</b><span>Chi phí agent{% if budget > 0 %} / trần ${{ "%.0f"|format(budget) }}{% endif %}</span></div>
 </div>
-<div class="inline" style="margin-bottom:16px">
-  <form method="post" action="/admin/codes?token={{ token }}" class="inline"><input type="number" name="n" value="5" min="1" max="200" aria-label="Số mã"><button type="submit" class="btn sm">Tạo mã</button></form>
-  <a class="btn ghost sm" href="/admin/export?token={{ token }}">Export .zip</a>
+<p class="muted small">Token: prompt {{ tok.p or 0 }} · completion {{ tok.c or 0 }}{% if tok.avg_cost %} · TB mỗi task chính ${{ "%.4f"|format(tok.avg_cost) }}{% endif %}</p>
+<div class="inline" style="margin:12px 0 16px;gap:8px;flex-wrap:wrap">
+  <form method="post" action="/admin/codes" class="inline"><input type="number" name="n" value="5" min="1" max="200" aria-label="Số mã"><button type="submit" class="btn sm">Tạo mã</button></form>
+  <a class="btn ghost sm" href="/admin/codes">Danh sách mã / thù lao</a>
+  <a class="btn ghost sm" href="/admin/export">Export dữ liệu (.zip: CSV + JSON)</a>
 </div>
-<table><thead><tr><th>Domain</th><th>Task</th><th>Kiểu gõ</th><th>Gán</th><th>Xong</th><th>Reward TB</th><th>Chi phí</th></tr></thead><tbody>
-{% for r in per_task %}<tr><td>{{ r.domain }}</td><td>{{ r.task_id }}</td><td>{{ r.typing_condition }}</td><td>{{ r.n }}</td><td>{{ r.ended }}</td>
+<h2>Theo task × kiểu gõ (task chính)</h2>
+<table><thead><tr><th>Domain</th><th>Task</th><th>Kiểu gõ</th><th>Gán</th><th>Xong</th><th>Lỗi/mất</th><th>Lượt TB</th><th>Reward TB</th><th>Chi phí</th></tr></thead><tbody>
+{% for r in per_task %}<tr><td>{{ r.domain }}</td><td>{{ r.task_id }}</td><td>{{ r.typing_condition }}</td><td>{{ r.n }}</td><td>{{ r.ended or 0 }}</td><td>{{ r.failed or 0 }}</td>
+<td>{{ "%.1f"|format(r.mean_turns) if r.mean_turns is not none else "–" }}</td>
 <td>{{ "%.2f"|format(r.mean_reward) if r.mean_reward is not none else "–" }}</td><td>{{ "%.4f"|format(r.cost) if r.cost else "–" }}</td></tr>{% endfor %}
 </tbody></table>
+<h2>Trạng thái phiên</h2>
+<table><thead><tr><th>Kết thúc</th><th>Số phiên</th></tr></thead><tbody>
+{% for r in reasons %}<tr><td>{{ r.reason }}</td><td>{{ r.n }}</td></tr>{% endfor %}</tbody></table>
+{% if errors %}<h2>Lỗi gần đây</h2><table><tbody>{% for e in errors %}<tr><td>{{ e.domain }}/{{ e.task_id }}</td><td><code>{{ e.error }}</code></td></tr>{% endfor %}</tbody></table>{% endif %}
 <details style="margin-top:16px"><summary class="muted">run_config</summary><pre>{{ config }}</pre></details>
 {% endblock %}

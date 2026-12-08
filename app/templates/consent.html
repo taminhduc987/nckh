@@ -1,18 +1,20 @@
 {% extends "base.html" %}
 {% block step %}1{% endblock %}
 {% block wrapclass %}narrow{% endblock %}
+{% macro v(x) %}{% if x %}{{ x }}{% else %}<em>chưa chốt</em>{% endif %}{% endmacro %}
 {% block body %}
 <h1>Trước khi bắt đầu</h1>
 <dl class="facts card">
-  <div><dt>Mục đích</dt><dd>So sánh cách người Việt và máy mô phỏng trò chuyện với trợ lý chăm sóc khách hàng. Nhóm sinh viên ĐH Thủy lợi thực hiện.</dd></div>
-  <div><dt>Bạn làm gì</dt><dd>Đóng vai khách theo kịch bản hư cấu: 1 lượt thử, vài nhiệm vụ chính.</dd></div>
+  <div><dt>Mục đích</dt><dd>So sánh cách người Việt và máy mô phỏng trò chuyện với trợ lý chăm sóc khách hàng. Nhóm sinh viên ĐH Thủy lợi thực hiện, có giảng viên hướng dẫn.</dd></div>
+  <div><dt>Bạn làm gì</dt><dd>Đóng vai khách theo kịch bản hư cấu: 1 lượt thử, vài nhiệm vụ chính, {{ c.duration }}.</dd></div>
   <div><dt>Thu thập</dt><dd>Tin nhắn, thời gian soạn, số lần xóa, câu trả lời khảo sát. Không thu tên, email, SĐT, IP.</dd></div>
-  <div><dt>Bên thứ ba</dt><dd>Tin nhắn được gửi tới dịch vụ mô hình ngôn ngữ để tạo câu trả lời.</dd></div>
-  <div><dt>Công bố</dt><dd>Chỉ dữ liệu đã ẩn danh. Thời hạn lưu: <em>chưa chốt</em>.</dd></div>
-  <div><dt>Thù lao</dt><dd><em>Chưa chốt</em>. Nhận mã ở bước cuối.</dd></div>
-  <div><dt>Rút lui</dt><dd>Bất cứ lúc nào, dữ liệu bị xóa.</dd></div>
+  <div><dt>Bên thứ ba</dt><dd>Tin nhắn được gửi tới dịch vụ mô hình ngôn ngữ ({{ v(c.llm_provider) }}) để tạo câu trả lời. Dữ liệu lưu tại: {{ v(c.storage) }}.</dd></div>
+  <div><dt>Công bố</dt><dd>Chỉ dữ liệu đã ẩn danh, phục vụ nghiên cứu. Thời hạn lưu: {{ v(c.retention) }}.</dd></div>
+  <div><dt>Thù lao</dt><dd>{{ v(c.payment) }}. Nhận mã ở bước cuối.</dd></div>
+  <div><dt>Rút lui</dt><dd>Bất cứ lúc nào, không cần lý do; dữ liệu gắn với mã của bạn bị xóa.</dd></div>
+  <div><dt>Liên hệ</dt><dd>{{ v(c.contact) }}</dd></div>
 </dl>
-<p class="muted small">Bản {{ version }} · bản nháp, chờ giảng viên hướng dẫn duyệt.</p>
+<p class="muted small">Bản {{ version }}{% if version.endswith("draft") %} · bản nháp, chờ giảng viên hướng dẫn duyệt{% endif %}.</p>
 <form method="post" action="/consent" class="stack">
   <label class="check"><input type="checkbox" name="c_agree"><span>Tôi đã đọc, đồng ý tham gia và từ 18 tuổi trở lên.</span></label>
   <label class="check"><input type="checkbox" name="c_no_pii"><span>Tôi sẽ chỉ dùng thông tin trong kịch bản, không nhập thông tin thật của mình.</span></label>

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block step %}{% endblock %}
+{% block wrapclass %}wide{% endblock %}
+{% block body %}
+<p><a href="/admin" class="link">← Admin</a></p>
+<h1>Mã tham gia</h1>
+{% if new %}<div class="card" style="margin-bottom:16px"><b>Mã mới ({{ new|length }}):</b>
+<pre id="newcodes">{{ new|join("\n") }}</pre>
+<button class="btn ghost sm" type="button" onclick="navigator.clipboard.writeText(document.getElementById('newcodes').textContent).then(()=>this.textContent='Đã chép')">Chép</button></div>{% endif %}
+<p class="muted small">Mã thù lao chỉ hiện khi người tham gia đã hoàn thành. Đối chiếu với mã họ gửi rồi bấm “Đã trả”. Không ghi tên/số tài khoản vào đây. <a href="/admin/codes.csv">Tải CSV</a></p>
+<table><thead><tr><th>#</th><th>Mã</th><th>Trạng thái</th><th>Task xong</th><th>Mã thù lao</th><th></th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{{ r.idx }}</td><td><code>{{ r.code }}</code></td><td>{{ r.status }}</td><td>{{ r.n_done or 0 }}/{{ r.n_tasks or 0 }}</td><td><code>{{ r.payout }}</code></td>
+<td>{% if r.payout and not r.paid_at %}<form method="post" action="/admin/paid/{{ r.code }}" class="inline"><button class="btn ghost sm" type="submit">Đã trả</button></form>{% endif %}</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

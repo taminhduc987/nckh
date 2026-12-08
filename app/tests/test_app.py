@@ -1,5 +1,6 @@
 """Test web end-to-end, không gọi API thật (litellm mock_response).
 Chạy từ thư mục repo SEATauBench: python -m pytest <web/app/tests> -q
+Chạy trên Postgres thật: NCKH_TEST_DATABASE_URL=postgresql://... (CÁC BẢNG SẼ BỊ XÓA).
 """
 import io
 import json
@@ -19,6 +20,15 @@ os.environ.update({
     "NCKH_AGENT_LLM_ARGS": json.dumps({"temperature": 0.0, "mock_response": "Dạ em kiểm tra giúp anh/chị ạ."}),
     "NCKH_TASKS_PER_PARTICIPANT": "2",
 })
+os.environ.pop("DATABASE_URL", None)
+if os.environ.get("NCKH_TEST_DATABASE_URL"):  # DB test riêng: xóa sạch trước khi chạy
+    import psycopg
+    with psycopg.connect(os.environ["NCKH_TEST_DATABASE_URL"], autocommit=True) as _c:
+        for _t in ("run_config", "participants", "sessions", "turns", "post_task", "runs"):
+            _c.execute(f"DROP TABLE IF EXISTS {_t}")
+    os.environ["NCKH_DATABASE_URL"] = os.environ["NCKH_TEST_DATABASE_URL"]
+else:
+    os.environ.pop("NCKH_DATABASE_URL", None)
 sys.path.insert(0, str(APP))
 
 import pytest  # noqa: E402
@@ -79,7 +89,10 @@ def test_full_flow_and_export(client):
     practice = _do_task(client)
     s = main.db.one("SELECT * FROM sessions WHERE id=?", (practice,))
     assert s["is_practice"] == 1 and s["end_reason"] == "user_end" and s["run_path"]
-    run = json.loads((main.RUNS_DIR / s["run_path"]).read_text())
+    assert s["agent_llm"] == "gpt-4o-mini" and s["agent_cost"] is not None
+    r = main.db.one("SELECT status, run_json FROM runs WHERE session_id=?", (practice,))
+    assert r["status"] == "final"
+    run = json.loads(r["run_json"])
     user_msgs = [m for m in run["messages"] if m["role"] == "user"]
     assert user_msgs[1]["content"].startswith("get_order_details") and not user_msgs[1].get("tool_calls")
     assert s["reward"] is None  # chấm offline
@@ -98,12 +111,20 @@ def test_full_flow_and_export(client):
     assert len(turns) == 2 and turns[0]["diacritic_ratio"] == 0.0 and turns[0]["n_deletes"] == 2
 
     import score_runs
-    scored = score_runs.score(Path(TMP), eval_type="env")  # 'all' cần LLM judge thật
-    assert len(scored) >= 3 and all(r == 0.0 for _, r in scored)  # agent giả không làm gì
+    scored = score_runs.score(main.settings.DATABASE_URL, eval_type="env")  # 'all' cần LLM judge thật
+    # agent giả không làm gì: task cần ghi DB phải 0; task kiểu "từ chối" (không có write action) có thể đạt 1
+    assert len(scored) >= 3 and all(r in (0.0, 1.0) for _, r in scored) and any(r == 0.0 for _, r in scored)
     z = zipfile.ZipFile(io.BytesIO(client.get("/admin/export", headers=A).content))
     names = z.namelist()
     assert "run_config.jsonl" in names and sum(n.startswith("runs/") for n in names) >= 3
     assert code not in z.read("participants.jsonl").decode() and code not in z.read("sessions.jsonl").decode()
+    assert code not in z.read("sessions.csv").decode("utf-8-sig")
+    assert "README.txt" in names and "turns.csv" in names and "post_task.csv" in names
+    import csv as _csv
+    parts = list(_csv.DictReader(io.StringIO(z.read("participants.csv").decode("utf-8-sig"))))
+    assert parts and "region" in parts[0] and "pid" in parts[0]  # khảo sát được trải thành cột
+    sess = list(_csv.DictReader(io.StringIO(z.read("sessions.csv").decode("utf-8-sig"))))
+    assert {"typing_condition", "agent_cost", "prompt_tokens", "config_hash", "end_reason"} <= set(sess[0])
     cfg = json.loads(z.read("run_config.jsonl").decode().splitlines()[0])
     c = json.loads(cfg["config_json"])
     assert c["lang_id"] == "vi" and c["agent_llm"] == "gpt-4o-mini" and c["max_steps"] == 200
@@ -124,17 +145,17 @@ def test_guards(client):
     c2 = TestClient(main.app)
     c2.cookies.set(main.COOKIE, other)
     assert c2.post(f"/api/task/{sid}/message", json={"text": "hi"}).status_code == 409  # không phải phiên của mình
-    assert client.get("/admin").status_code == 403
+    assert client.get("/admin", follow_redirects=False).status_code == 303  # chưa đăng nhập admin
+    assert client.post("/admin/codes", data={"n": 1}).status_code == 403
 
 
 def test_withdraw_deletes_data(client):
     code = _new_code(client)
     _onboard(client, code)
     sid = _do_task(client)
-    path = main.RUNS_DIR / main.db.one("SELECT run_path FROM sessions WHERE id=?", (sid,))["run_path"]
-    assert path.exists()
+    assert main.db.one("SELECT 1 x FROM runs WHERE session_id=?", (sid,))
     client.post("/withdraw")
-    assert not path.exists()
+    assert not main.db.one("SELECT 1 x FROM runs WHERE session_id=?", (sid,))
     assert main.db.one("SELECT COUNT(*) c FROM sessions WHERE participant=?", (code,))["c"] == 0
     assert main.db.one("SELECT survey_json FROM participants WHERE code=?", (code,))["survey_json"] is None
 
@@ -158,3 +179,49 @@ def test_textstats():
     assert find_pii("email yusuf@example.com", allowed_text="... yusuf@example.com ...") == []
     assert find_pii("đơn #W2378156, zip 19122") == []
     assert sanitize_user_text(" ###STOP### ") == "STOP"
+
+
+def test_partial_run_and_lost_session(client):
+    """Mỗi lượt lưu bản partial; phiên dở khi process chết -> lost_session, vẫn giữ partial."""
+    code = _new_code(client)
+    _onboard(client, code)
+    sid = client.get("/flow", follow_redirects=False).headers["location"].split("/")[-1]
+    client.get(f"/task/{sid}")
+    assert client.post(f"/api/task/{sid}/message", json={"text": "xin chao"}).status_code == 200
+    r = main.db.one("SELECT status, run_json FROM runs WHERE session_id=?", (sid,))
+    assert r["status"] == "partial"
+    msgs = json.loads(r["run_json"])["messages"]
+    assert any(m["role"] == "user" and m["content"] == "xin chao" for m in msgs)
+    main.envs.drop(sid)  # giả lập server restart (env trong RAM mất)
+    client.get(f"/task/{sid}", follow_redirects=False)
+    s = main.db.one("SELECT end_reason FROM sessions WHERE id=?", (sid,))
+    assert s["end_reason"] == "lost_session"
+    assert main.db.one("SELECT status FROM runs WHERE session_id=?", (sid,))["status"] == "partial"
+
+
+def test_admin_ui_codes_paid_budget(client):
+    assert client.post("/admin/login", data={"token": "sai"}).status_code == 200
+    r = client.post("/admin/login", data={"token": "test-admin"}, follow_redirects=False)
+    assert r.status_code == 303 and main.ADMIN_COOKIE in r.cookies
+    r = client.post("/admin/codes", data={"n": 2}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].startswith("/admin/codes?new=")
+    new = r.headers["location"].split("=")[1].split(",")
+    page = client.get("/admin/codes").text
+    assert all(c in page for c in new)
+    assert "Chi phí agent" in client.get("/admin").text
+    assert new[0] in client.get("/admin/codes.csv").text
+    assert client.get("/healthz").json()["ok"]
+    # đánh dấu đã trả
+    client.post(f"/admin/paid/{new[0]}")
+    assert main.db.one("SELECT paid_at FROM participants WHERE code=?", (new[0],))["paid_at"]
+    # trần chi phí: vượt trần thì không mở phiên mới
+    old = main.settings.BUDGET_USD
+    main.settings.BUDGET_USD = 1e-9
+    main.db.exec("UPDATE sessions SET agent_cost=1 WHERE id=(SELECT MIN(id) FROM sessions)")
+    try:
+        c2 = TestClient(main.app)
+        _onboard(c2, new[1])
+        loc = c2.get("/flow", follow_redirects=False).headers["location"]
+        assert "Tạm dừng" in c2.get(loc).text
+    finally:
+        main.settings.BUDGET_USD = old

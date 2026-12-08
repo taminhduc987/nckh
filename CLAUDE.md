@@ -26,13 +26,13 @@
 ## 3. Cấu trúc repo
 - `viet_gym/viet_gym_env.py`: `VietUserGymEnv(UserGymEnv)`, dựng orchestrator giống hệt `build_text_orchestrator` (đường của `tau2 run --lang-id vi`).
 - `viet_gym/test_viet_gym_env.py`: test parity với `tau2 run --lang-id vi`, kèm test e2e bằng mock LLM.
-- `app/`: FastAPI + Jinja2 + JS thuần, SQLite, lưu mỗi hội thoại thành `SimulationRun` JSON.
-  - `main.py`: luồng mã tham gia → consent → khảo sát → task → câu hỏi sau task → mã thù lao (HMAC). Có `/withdraw` để xóa dữ liệu. Admin: `/admin`, tạo mã, payout, export zip (pid đã salt).
+- `app/`: FastAPI + Jinja2 + JS thuần. DB: Postgres qua `DATABASE_URL` (thu thật) hoặc SQLite (local/test), `db.py`. Mỗi hội thoại lưu thành `SimulationRun` JSON trong bảng `runs` (+ bản `partial` sau mỗi lượt).
+  - `main.py`: luồng mã tham gia → consent → khảo sát → task → câu hỏi sau task → mã thù lao (HMAC). Có `/withdraw` để xóa dữ liệu. Admin: `/admin/login` (cookie), `/admin`, `/admin/codes` (mã + thù lao + đã trả), export zip CSV/JSONL/runs (pid đã salt). Trần chi phí `NCKH_BUDGET_USD`. `/healthz`.
   - `settings.py`: toàn bộ config qua biến môi trường `NCKH_*` (xem file).
   - `runtime.py`: EnvManager, mỗi phiên giữ env trong RAM, có idle reaper.
   - `assignment.py`: xoay vòng task, gán kiểu gõ ABBA/BAAB.
   - `textstats.py`: tỉ lệ dấu, lọc PII, gỡ token `###`.
-  - `score_runs.py`: chấm offline. `task_plan.json`: **placeholder**.
+  - `score_runs.py`: chấm offline (`--db $DATABASE_URL`). `select_tasks.py` sinh `task_plan.json`: hiện là **đề xuất** 20 task (12 retail, 8 airline) + practice retail/73, Đức chưa duyệt.
   - `templates/`, `static/`: UI v2 (không dùng font hay CDN ngoài để không lộ IP người tham gia).
 - `Dockerfile`, `render.yaml`: deploy Render (Docker, free plan, `NCKH_DEMO=1`).
 
@@ -40,13 +40,15 @@
 Xem chi tiết trong `README.md`. Tóm tắt:
 ```bash
 git clone https://github.com/SEACrowd/SEATauBench && cd SEATauBench && git checkout 312f3e6
-uv venv -p 3.12 && uv pip install -e ".[gym]" fastapi jinja2 python-multipart uvicorn pytest httpx
-# Test (10 test, không tốn API nhờ mock_response):
+uv venv -p 3.12 && uv pip install -e ".[gym]" fastapi jinja2 python-multipart uvicorn pytest httpx "psycopg[binary,pool]"
+# Test (12 test, không tốn API nhờ mock_response; thêm NCKH_TEST_DATABASE_URL=... để chạy app test trên Postgres):
 python -m pytest <repo>/viet_gym/test_viet_gym_env.py <repo>/app/tests/test_app.py -q
 # Chạy local ở chế độ demo (agent giả):
 NCKH_DEMO=1 SEATAU_DIR=$PWD uvicorn main:app --app-dir <repo>/app --workers 1 --port 8000
 ```
-- **Bắt buộc 1 worker**, vì env sống trong RAM. Restart server sẽ mất hội thoại dở (đánh dấu `lost_session`).
+- **Bắt buộc 1 worker**, vì env sống trong RAM. Restart server: hội thoại dở thành `lost_session` (lịch sử vẫn giữ ở `runs` status `partial`).
+- Mỗi env ~20 MB RAM, nền ~230 MB → Render 512 MB chịu ~8 phiên đồng thời (`NCKH_MAX_ACTIVE`).
+- Cấu hình nghiên cứu nằm trong `render.yaml` (config-as-code; Render ghi đè giá trị dashboard khi sync). Secret (`DATABASE_URL`, API key) là `sync: false`, nhập trên dashboard.
 - Deploy: push `main` lên `github.com/taminhduc987/nckh` thì Render tự build lại (Blueprint `render.yaml`). Render free ngủ sau 15 phút và filesystem không bền, nên **chỉ dùng cho demo**, không dùng để thu dữ liệu thật.
 - Secret (`NCKH_ADMIN_TOKEN`, `NCKH_SESSION_SECRET`, API key) đặt qua biến môi trường. **Không commit secret.**
 
@@ -66,8 +68,8 @@ NCKH_DEMO=1 SEATAU_DIR=$PWD uvicorn main:app --app-dir <repo>/app --workers 1 --
 - Chọn agent model.
 - Consent chính thức và IRB/chấp thuận đạo đức (hỏi GVHD).
 - Script Việt hóa task (phần c). Task hiện còn tên kiểu "Yusuf Rossi".
-- `task_plan.json` thật (18–24 task đã Việt hóa).
-- Host có lưu trữ bền và HTTPS cho đợt thu dữ liệu thật.
+- Duyệt `task_plan.json` đề xuất (5/20 task là kiểu "agent phải từ chối/không ghi DB": agent thụ động vẫn đạt DB reward).
+- Host thu thật: code đã hỗ trợ Postgres; Đức cần tạo DB (đề xuất Neon free, Singapore) + chọn gói Render (free ngủ 15 phút).
 - Hướng dẫn user simulator tiếng Việt (b), script thống kê (d), improved simulator (e).
 
 ## 8. Related work (tóm tắt)
