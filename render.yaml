@@ -1,0 +1,18 @@
+# Render Blueprint: bản DEMO (agent giả, không API key). Đổi NCKH_DEMO=0 + đặt key khi Đức chốt model.
+services:
+  - type: web
+    name: nckh-web-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /
+    envVars:
+      - key: NCKH_DEMO
+        value: "1"
+      - key: NCKH_ADMIN_TOKEN
+        generateValue: true
+      - key: NCKH_SESSION_SECRET
+        generateValue: true
+      - key: NCKH_AGENT_LLM
+        value: gpt-4o-mini

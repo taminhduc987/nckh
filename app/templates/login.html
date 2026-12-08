@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Nghiên cứu: trò chuyện với trợ lý chăm sóc khách hàng</h1>
+<p>Nhập mã tham gia mà nhóm nghiên cứu đã gửi cho bạn.</p>
+{% if error %}<p class="err">{{ error }}</p>{% endif %}
+<form method="post" action="/login" class="card">
+  <label>Mã tham gia <input name="code" required autocomplete="off" autocapitalize="characters" maxlength="16"></label>
+  <button type="submit">Tiếp tục</button>
+</form>
+{% if demo %}<form method="post" action="/demo/start" class="card"><p>Chưa có mã? Thử ngay với mã demo tự tạo.</p><button type="submit">Thử ngay (demo)</button></form>{% endif %}
+<p class="muted">Chúng tôi không hỏi tên, email hay số điện thoại của bạn.</p>
+{% endblock %}

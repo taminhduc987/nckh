@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>{{ title }}</h1><p>{{ body }}</p>
+{% if retry %}<p><a href="/flow">Thử lại</a></p>{% endif %}
+{% endblock %}

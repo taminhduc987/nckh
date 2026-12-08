@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block wrapclass %}wide{% endblock %}
+{% block body %}
+<h1>Admin</h1>
+<p>Config <code>{{ config_hash }}</code> · env đang chạy: {{ live }} · tổng chi phí agent (USD, theo litellm): {{ "%.4f"|format(total_cost) }}</p>
+<p>Người tham gia: {{ parts.n }} · đã consent {{ parts.consented or 0 }} · xong {{ parts.finished or 0 }} · rút lui {{ parts.withdrawn or 0 }}</p>
+<form method="post" action="/admin/codes?token={{ token }}" class="card">
+  <label>Tạo mã tham gia mới <input type="number" name="n" value="5" min="1" max="200"></label>
+  <button type="submit">Tạo</button>
+</form>
+<p><a href="/admin/export?token={{ token }}">Tải export (.zip)</a></p>
+<table><thead><tr><th>Domain</th><th>Task</th><th>Kiểu gõ</th><th>Gán</th><th>Xong</th><th>Reward TB</th><th>Chi phí</th></tr></thead><tbody>
+{% for r in per_task %}<tr><td>{{ r.domain }}</td><td>{{ r.task_id }}</td><td>{{ r.typing_condition }}</td><td>{{ r.n }}</td><td>{{ r.ended }}</td>
+<td>{{ "%.2f"|format(r.mean_reward) if r.mean_reward is not none else "-" }}</td><td>{{ "%.4f"|format(r.cost) if r.cost else "-" }}</td></tr>{% endfor %}
+</tbody></table>
+<details><summary>run_config</summary><pre>{{ config }}</pre></details>
+{% endblock %}

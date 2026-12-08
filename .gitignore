@@ -1,0 +1,7 @@
+__pycache__/
+data_out/
+*.sqlite3
+.env
+demo/
+screenshots/
+*.png

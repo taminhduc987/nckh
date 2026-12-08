@@ -1,0 +1,12 @@
+{
+  "_note": "Danh sách task cho đợt thu thập. Thay bằng 18-24 task đã Việt hóa tên/địa chỉ. practice không tính vào phân tích.",
+  "practice": {"domain": "retail", "task_id": "1"},
+  "tasks": [
+    {"domain": "retail", "task_id": "0"},
+    {"domain": "retail", "task_id": "2"},
+    {"domain": "retail", "task_id": "3"},
+    {"domain": "airline", "task_id": "0"},
+    {"domain": "airline", "task_id": "1"},
+    {"domain": "airline", "task_id": "2"}
+  ]
+}

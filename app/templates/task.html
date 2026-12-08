@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block wrapclass %}wide{% endblock %}
+{% block body %}
+<div class="tasklayout">
+<aside class="side">
+<header class="taskhead">
+  {% if s.is_practice %}<span class="badge">Luyện tập (không tính điểm)</span>
+  {% else %}<span class="badge">Nhiệm vụ {{ s.position }}/{{ total }}</span>{% endif %}
+</header>
+<details class="card scenario nocopy" open>
+  <summary>Kịch bản của bạn (bấm để ẩn/hiện)</summary>
+  <p>Bạn đang nhắn tin với {{ domain_text }}.</p>
+  {% for label, text in scenario.items() %}<p><b>{{ label }}:</b> {{ text }}</p>{% endfor %}
+  <p class="typing"><b>{{ typing_text }}</b></p>
+  <p class="muted">Không dán (paste) được nội dung. Khi xong việc, bấm “Kết thúc hội thoại”.</p>
+</details>
+</aside>
+<div class="chatcol">
+<section id="chat" class="chat" aria-live="polite">
+  {% for role, text in transcript %}<div class="msg {{ role }}">{{ text }}</div>{% endfor %}
+</section>
+<p id="status" class="muted"></p>
+<form id="composer" class="composer">
+  <textarea id="input" rows="2" maxlength="{{ max_chars }}" placeholder="Nhập tin nhắn..." autocomplete="off"></textarea>
+  <button type="submit" id="send">Gửi</button>
+</form>
+<button id="end" class="secondary">Kết thúc hội thoại</button>
+</div>
+</div>
+{% endblock %}
+{% block scripts %}<script>window.NCKH_SID = "{{ sid }}";</script><script src="/static/app.js"></script>{% endblock %}

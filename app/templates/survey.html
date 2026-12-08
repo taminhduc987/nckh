@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Vài câu hỏi ngắn</h1>
+{% if error %}<p class="err">{{ error }}</p>{% endif %}
+{% set labels = {"age_band":"Nhóm tuổi","region":"Bạn lớn lên chủ yếu ở miền nào?","device":"Bạn đang dùng thiết bị gì?","ime":"Bạn gõ tiếng Việt bằng gì?","habit":"Khi nhắn tin với shop online, bạn thường gõ...","shop_freq":"Bạn mua sắm online bao lâu một lần?"} %}
+<form method="post" action="/survey" class="card">
+{% for key, opts in fields.items() %}
+  <fieldset><legend>{{ labels[key] }}</legend>
+  {% for o in opts %}<label class="chk"><input type="radio" name="{{ key }}" value="{{ o }}" required> {{ o }}</label>{% endfor %}
+  </fieldset>
+{% endfor %}
+  <button type="submit">Tiếp tục</button>
+</form>
+{% endblock %}
