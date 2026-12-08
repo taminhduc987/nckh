@@ -152,6 +152,7 @@ def generate_synthetic_dataset(
     sessions: list[dict[str, Any]] = []
     turns: list[dict[str, Any]] = []
     post_task: list[dict[str, Any]] = []
+    scores: list[dict[str, Any]] = []
     runs_json: dict[str, str] = {}
 
     for i in range(n_participants):
@@ -270,6 +271,31 @@ def generate_synthetic_dataset(
                     "created_iso": "2026-12-08T10:07:00Z",
                 }
             )
+            scores.append(
+                {
+                    "session_id": sid,
+                    "scored_at": "2026-12-08T12:00:00Z",
+                    "scorer_version": "nckh-scoring-1",
+                    "eval_type": "all",
+                    "judge_llm": "gpt-4.1-mini",
+                    "judge_args": json.dumps({"temperature": 0.0}),
+                    "judge_calls": 1,
+                    "judge_cost": 0.0018,
+                    "seatau_commit": seatau_commit,
+                    "tau2_data_dir": "",
+                    "termination_reason": "user_stop",
+                    "reward": reward,
+                    "reward_basis": "DB,NL_ASSERTION" if t["domain"] == "retail" else "DB,COMMUNICATE",
+                    "db_reward": reward,
+                    "env_assertion_reward": None,
+                    "action_reward": None,
+                    "communicate_reward": reward if t["domain"] == "airline" else None,
+                    "nl_reward": reward if t["domain"] == "retail" else None,
+                    "n_nl_assertions": 2 if t["domain"] == "retail" else None,
+                    "n_nl_met": (2 if reward == 1.0 else 0) if t["domain"] == "retail" else None,
+                    "language_correctness": 1.0,
+                }
+            )
             runs_json[f"runs/{sid}.json"] = json.dumps(
                 {
                     "id": sid,
@@ -286,13 +312,15 @@ def generate_synthetic_dataset(
 
     real_zip = out / "synthetic_real_export.zip"
     with zipfile.ZipFile(real_zip, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("README.txt", "Synthetic NCKH web export for pipeline testing.\n")
+        z.writestr("SCHEMA_VERSION", "1.0\n")
+        z.writestr("README.txt", "Synthetic NCKH web export (schema 1.0) for pipeline testing.\n")
         z.writestr("run_config.jsonl", json.dumps(run_config_row, ensure_ascii=False) + "\n")
         for name, rows in (
             ("participants", participants),
             ("sessions", sessions),
             ("turns", turns),
             ("post_task", post_task),
+            ("scores", scores),
         ):
             z.writestr(f"{name}.csv", _csv_bytes(rows))
             z.writestr(f"{name}.jsonl", "\n".join(json.dumps(r, ensure_ascii=False) for r in rows))

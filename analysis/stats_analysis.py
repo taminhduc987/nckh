@@ -31,7 +31,7 @@ from scipy import stats
 from statsmodels.genmod.bayes_mixed_glm import BinomialBayesMixedGLM
 from statsmodels.stats.multitest import multipletests
 
-from .loader import load_unified
+from .loader import check_sim_real_parity, load_unified
 from .metrics import compute_task_pass_k, summarize_pass_k
 
 
@@ -636,6 +636,15 @@ def run_full_analysis(
         primary, group_cols=("domain", "source", "condition"), ks=ks, n_boot=min(n_boot, 1000), seed=seed + 30
     )
 
+    # E3b: Sensitivity breakdown by passive_db_pass (docs/data_contract.md §5)
+    exp_by_passive = (
+        summarize_pass_k(
+            primary, group_cols=("passive_db_pass", "source", "condition"), ks=ks, n_boot=min(n_boot, 1000), seed=seed + 35
+        )
+        if "passive_db_pass" in primary.columns
+        else pd.DataFrame()
+    )
+
     # E4: Manipulation check — actual diacritic_ratio by source x model x condition
     manip_check = (
         primary.groupby(["source", "model", "condition"], dropna=False, observed=True)["mean_diacritic_ratio"]
@@ -666,6 +675,7 @@ def run_full_analysis(
         "sim_models": sim_models,
         "anchor_model_requested": anchor_model,
         "anchor_model_used": anchor_used,
+        "parity_check": check_sim_real_parity(df),
         "end_reasons": (
             df.groupby(["source", "end_reason"], dropna=False).size().reset_index(name="count").to_dict(orient="records")
         ),
@@ -689,6 +699,7 @@ def run_full_analysis(
             "sim_real_correlations": exp_correlations,
             "per_model_sim_real_gaps": exp_model_gaps,
             "pass_k_by_domain": exp_by_domain.to_dict(orient="records"),
+            "pass_k_by_passive_db_pass": exp_by_passive.to_dict(orient="records"),
             "manipulation_check_diacritics": manip_check.to_dict(orient="records"),
             "real_subgroups": exp_subgroups,
         },
