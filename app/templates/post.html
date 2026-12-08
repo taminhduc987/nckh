@@ -1,15 +1,13 @@
 {% extends "base.html" %}
+{% block step %}3{% endblock %}
+{% block wrapclass %}narrow{% endblock %}
 {% block body %}
-<h1>Sau nhiệm vụ này</h1>
-{% if error %}<p class="err">{{ error }}</p>{% endif %}
-{% set labels = {"solved":"Theo bạn, yêu cầu trong kịch bản đã được giải quyết chưa?","satisfaction":"Mức hài lòng với trợ lý (1 = rất không hài lòng, 5 = rất hài lòng)","scenario_clear":"Kịch bản có dễ hiểu không?","followed_typing":"Bạn có gõ theo hướng dẫn kiểu gõ không?"} %}
-<form method="post" action="/post/{{ sid }}" class="card">
-{% for key, opts in fields.items() %}
-  <fieldset><legend>{{ labels[key] }}</legend>
-  {% for o in opts %}<label class="chk"><input type="radio" name="{{ key }}" value="{{ o }}" required> {{ o }}</label>{% endfor %}
-  </fieldset>
-{% endfor %}
-  <label>Góp ý thêm (không bắt buộc) <textarea name="comment" maxlength="500" rows="3"></textarea></label>
-  <button type="submit">Tiếp tục</button>
+<h1>Nhiệm vụ vừa rồi</h1>
+{% set labels = {"solved":"Việc đã được giải quyết?","satisfaction":"Hài lòng với trợ lý (1–5)","scenario_clear":"Kịch bản dễ hiểu?","followed_typing":"Bạn gõ đúng hướng dẫn?"} %}
+<form method="post" action="/post/{{ sid }}" class="card stack">
+  {% include "_chips.html" %}
+  <label class="field"><span>Góp ý <em class="muted">(không bắt buộc)</em></span><textarea name="comment" maxlength="500" rows="2"></textarea></label>
+  {% if error %}<p class="err">{{ error }}</p>{% endif %}
+  <button type="submit" class="btn">Tiếp tục</button>
 </form>
 {% endblock %}

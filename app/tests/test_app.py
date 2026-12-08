@@ -45,7 +45,7 @@ def _new_code(client):
 def _onboard(client, code):
     r = client.post("/login", data={"code": code}, follow_redirects=False)
     assert r.status_code == 303
-    consent = {k: "on" for k in ["c_purpose", "c_data", "c_no_pii", "c_withdraw", "c_age", "c_third_party"]}
+    consent = {k: "on" for k in ["c_agree", "c_no_pii"]}
     assert client.post("/consent", data=consent, follow_redirects=False).status_code == 303
     survey = {k: v[0] for k, v in main.SURVEY_FIELDS.items()}
     assert client.post("/survey", data=survey, follow_redirects=False).status_code == 303

@@ -1,7 +1,11 @@
 {% extends "base.html" %}
+{% block step %}4{% endblock %}
+{% block wrapclass %}narrow center{% endblock %}
 {% block body %}
-<h1>Cảm ơn bạn đã tham gia!</h1>
-<div class="card"><p>Mã nhận thù lao của bạn:</p><p class="payout">{{ payout }}</p>
-<p class="muted">Gửi mã này cho nhóm nghiên cứu để nhận thù lao.</p></div>
+<div class="badge-ok" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+<h1>Cảm ơn bạn!</h1>
+<p class="lead">Gửi mã này cho nhóm nghiên cứu để nhận thù lao.</p>
+<div class="card code-card"><span class="payout" id="payout">{{ payout }}</span>
+<button class="btn ghost sm" type="button" onclick="navigator.clipboard.writeText(document.getElementById('payout').textContent).then(()=>this.textContent='Đã chép')">Chép mã</button></div>
 {% include "_withdraw.html" %}
 {% endblock %}

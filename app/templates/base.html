@@ -3,11 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}Nghiên cứu hội thoại với trợ lý ảo{% endblock %}</title>
+<meta name="color-scheme" content="light dark">
+<title>{% block title %}Trò chuyện với trợ lý{% endblock %}</title>
 <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
-{% if demo %}<div class="demobar">BẢN DEMO — trợ lý trả lời câu cố định, dữ liệu bị xóa khi server khởi động lại. Không nhập thông tin thật.</div>{% endif %}
+{% if false %}{% block step %}{% endblock %}{% endif %}
+<body class="{% block bodyclass %}{% endblock %}">
+<header class="top">
+  <span class="brand"><span class="dot"></span>Nghiên cứu hội thoại</span>
+  {% if demo %}<span class="pill warn" title="Trợ lý trả lời câu cố định. Dữ liệu bị xóa khi server khởi động lại.">Demo</span>{% endif %}
+  {% set step = self.step() | trim %}
+  {% if step %}
+  <ol class="steps" aria-label="Tiến trình">
+    {% for s in ["Đồng ý", "Khảo sát", "Nhiệm vụ", "Xong"] %}
+    <li class="{{ 'on' if loop.index|string == step else ('done' if loop.index|string < step else '') }}">{{ s }}</li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+</header>
 <main class="wrap {% block wrapclass %}{% endblock %}">{% block body %}{% endblock %}</main>
 {% block scripts %}{% endblock %}
 </body>

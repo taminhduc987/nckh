@@ -1,0 +1,9 @@
+{# fields: {key: [options]}, labels: {key: câu hỏi} #}
+{% for key, opts in fields.items() %}
+<fieldset class="q">
+  <legend>{{ labels[key] }}</legend>
+  <div class="chips{{ ' scale' if key == 'satisfaction' else '' }}">
+  {% for o in opts %}<label class="chip"><input type="radio" name="{{ key }}" value="{{ o }}" required><span>{{ o }}</span></label>{% endfor %}
+  </div>
+</fieldset>
+{% endfor %}

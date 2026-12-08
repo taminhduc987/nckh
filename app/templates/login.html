@@ -1,12 +1,18 @@
 {% extends "base.html" %}
+{% block step %}{% endblock %}
+{% block wrapclass %}narrow center{% endblock %}
 {% block body %}
-<h1>Nghiên cứu: trò chuyện với trợ lý chăm sóc khách hàng</h1>
-<p>Nhập mã tham gia mà nhóm nghiên cứu đã gửi cho bạn.</p>
-{% if error %}<p class="err">{{ error }}</p>{% endif %}
-<form method="post" action="/login" class="card">
-  <label>Mã tham gia <input name="code" required autocomplete="off" autocapitalize="characters" maxlength="16"></label>
-  <button type="submit">Tiếp tục</button>
+<section class="hero">
+  <h1>Đóng vai khách hàng,<br>nhắn tin với trợ lý.</h1>
+  <p class="lead">Khoảng 30 phút. Không cần tên, email hay số điện thoại.</p>
+</section>
+<form method="post" action="/login" class="card stack">
+  <label class="field"><span>Mã tham gia</span>
+    <input name="code" required autocomplete="off" autocapitalize="characters" maxlength="16" placeholder="VD: 7F3A9C21"></label>
+  {% if error %}<p class="err">{{ error }}</p>{% endif %}
+  <button type="submit" class="btn">Bắt đầu</button>
 </form>
-{% if demo %}<form method="post" action="/demo/start" class="card"><p>Chưa có mã? Thử ngay với mã demo tự tạo.</p><button type="submit">Thử ngay (demo)</button></form>{% endif %}
-<p class="muted">Chúng tôi không hỏi tên, email hay số điện thoại của bạn.</p>
+{% if demo %}
+<form method="post" action="/demo/start" class="alt"><button type="submit" class="btn ghost">Chưa có mã? Thử bản demo</button></form>
+{% endif %}
 {% endblock %}

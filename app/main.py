@@ -40,12 +40,11 @@ tpl = Jinja2Templates(directory=settings.APP_DIR / "templates")
 COOKIE = "nckh_code"
 
 TYPING_TEXT = {
-    COND_DAU: "Trong nhiệm vụ này, hãy gõ tiếng Việt CÓ DẤU.",
-    COND_KHONG_DAU: "Trong nhiệm vụ này, hãy gõ KHÔNG DẤU (ví dụ: “minh muon doi hang”). Bạn có thể tắt bộ gõ.",
-    "tu_nhien": "Hãy nhắn đúng như cách bạn vẫn nhắn tin với shop/hãng khi mua hàng online.",
+    COND_DAU: "Gõ có dấu",
+    COND_KHONG_DAU: "Gõ không dấu · vd “minh muon doi hang”",
+    "tu_nhien": "Nhắn như bạn vẫn nhắn với shop",
 }
-DOMAIN_TEXT = {"retail": "bộ phận chăm sóc khách hàng của một cửa hàng online",
-               "airline": "bộ phận chăm sóc khách hàng của một hãng hàng không"}
+DOMAIN_TEXT = {"retail": "cửa hàng online", "airline": "hãng hàng không"}
 
 
 # ---------------- helpers ----------------
@@ -65,12 +64,12 @@ def payout_code(code: str) -> str:
 def scenario_view(task) -> dict:
     ins = task.user_scenario.instructions
     if isinstance(ins, str):
-        return {"Kịch bản": ins}
+        return {"Tình huống": ins}
     out = {}
-    for key, label in (("reason_for_call", "Lý do bạn liên hệ"), ("known_info", "Thông tin bạn biết"),
-                       ("unknown_info", "Thông tin bạn KHÔNG biết"), ("task_instructions", "Cách bạn cư xử")):
-        v = getattr(ins, key, None)
-        if v:
+    for key, label in (("reason_for_call", "Bạn cần"), ("known_info", "Bạn biết"),
+                       ("unknown_info", "Bạn không biết"), ("task_instructions", "Tính cách")):
+        v = (getattr(ins, key, None) or "").strip()
+        if len(v.strip(" .")) >= 3:  # bỏ trường rỗng / chỉ có dấu chấm
             out[label] = v
     return out
 
@@ -181,22 +180,22 @@ async def consent_post(request: Request):
     if not p:
         return RedirectResponse("/", status_code=303)
     form = await request.form()
-    needed = ["c_purpose", "c_data", "c_no_pii", "c_withdraw", "c_age", "c_third_party"]
+    needed = ["c_agree", "c_no_pii"]
     if not all(form.get(k) == "on" for k in needed):
         return page(request, "consent.html", version=settings.CONSENT_VERSION,
-                    error="Bạn cần đồng ý tất cả các mục để tham gia.")
+                    error="Cần tick cả hai ô để tham gia.")
     db.exec("UPDATE participants SET consent_at=?, consent_version=? WHERE code=?",
             (time.time(), settings.CONSENT_VERSION, p["code"]))
     return RedirectResponse("/flow", status_code=303)
 
 
 SURVEY_FIELDS = {
-    "age_band": ["18-22", "23-29", "30-39", "40-49", "50+"],
-    "region": ["Bắc", "Trung", "Nam", "Khác/không muốn nói"],
+    "age_band": ["18–22", "23–29", "30–39", "40–49", "50+"],
+    "region": ["Bắc", "Trung", "Nam", "Khác"],
     "device": ["Điện thoại", "Máy tính", "Máy tính bảng"],
-    "ime": ["Telex", "VNI", "Bàn phím điện thoại mặc định", "Không dùng bộ gõ tiếng Việt", "Khác"],
-    "habit": ["Hầu như luôn có dấu", "Thường có dấu", "Nửa nọ nửa kia", "Thường không dấu", "Hầu như luôn không dấu"],
-    "shop_freq": ["Hàng tuần", "Hàng tháng", "Vài lần một năm", "Hiếm khi"],
+    "ime": ["Telex", "VNI", "Bàn phím điện thoại", "Không dùng", "Khác"],
+    "habit": ["Luôn có dấu", "Thường có dấu", "Nửa nọ nửa kia", "Thường không dấu", "Luôn không dấu"],
+    "shop_freq": ["Hàng tuần", "Hàng tháng", "Vài lần/năm", "Hiếm khi"],
 }
 
 
@@ -317,9 +316,9 @@ def api_end(request: Request, sid: str):
 
 
 POST_FIELDS = {
-    "solved": ["Đã giải quyết xong", "Giải quyết được một phần", "Chưa giải quyết"],
+    "solved": ["Xong", "Một phần", "Chưa"],
     "satisfaction": ["1", "2", "3", "4", "5"],
-    "scenario_clear": ["Rất dễ hiểu", "Dễ hiểu", "Hơi khó hiểu", "Khó hiểu"],
+    "scenario_clear": ["Rất dễ", "Dễ", "Hơi khó", "Khó"],
     "followed_typing": ["Có", "Phần lớn", "Không"],
 }
 

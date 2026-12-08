@@ -1,31 +1,44 @@
 {% extends "base.html" %}
+{% block step %}3{% endblock %}
 {% block wrapclass %}wide{% endblock %}
+{% block bodyclass %}task-page{% endblock %}
 {% block body %}
 <div class="tasklayout">
 <aside class="side">
-<header class="taskhead">
-  {% if s.is_practice %}<span class="badge">Luyện tập (không tính điểm)</span>
-  {% else %}<span class="badge">Nhiệm vụ {{ s.position }}/{{ total }}</span>{% endif %}
-</header>
-<details class="card scenario nocopy" open>
-  <summary>Kịch bản của bạn (bấm để ẩn/hiện)</summary>
-  <p>Bạn đang nhắn tin với {{ domain_text }}.</p>
-  {% for label, text in scenario.items() %}<p><b>{{ label }}:</b> {{ text }}</p>{% endfor %}
-  <p class="typing"><b>{{ typing_text }}</b></p>
-  <p class="muted">Không dán (paste) được nội dung. Khi xong việc, bấm “Kết thúc hội thoại”.</p>
-</details>
+  <details class="brief nocopy" open>
+    <summary>
+      <span class="tag">{% if s.is_practice %}Thử{% else %}Nhiệm vụ {{ s.position }}/{{ total }}{% endif %}</span>
+      <span class="brief-title">Kịch bản của bạn</span>
+      <span class="chev" aria-hidden="true"></span>
+    </summary>
+    <p class="who">Bạn nhắn với {{ domain_text }}.</p>
+    <dl class="facts compact">
+      {% for label, text in scenario.items() %}<div><dt>{{ label }}</dt><dd>{{ text }}</dd></div>{% endfor %}
+    </dl>
+    <p class="typing">{{ typing_text }}</p>
+  </details>
 </aside>
-<div class="chatcol">
-<section id="chat" class="chat" aria-live="polite">
-  {% for role, text in transcript %}<div class="msg {{ role }}">{{ text }}</div>{% endfor %}
+<section class="chatcol" aria-label="Hội thoại">
+  <div class="chathead">
+    <span class="avatar" aria-hidden="true">CS</span>
+    <span><b>Chăm sóc khách hàng</b><small id="status">Trực tuyến</small></span>
+    <button id="end" class="btn ghost sm" type="button">Kết thúc</button>
+  </div>
+  <div id="chat" class="chat" aria-live="polite">
+    {% for role, text in transcript %}<div class="msg {{ role }}">{{ text }}</div>{% endfor %}
+  </div>
+  <form id="composer" class="composer">
+    <textarea id="input" rows="1" maxlength="{{ max_chars }}" placeholder="Nhắn tin…" autocomplete="off" aria-label="Tin nhắn"></textarea>
+    <button type="submit" id="send" class="send" aria-label="Gửi"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 11.5 20 4l-7.5 17-2.2-7.3L3 11.5z" fill="currentColor"/></svg></button>
+  </form>
 </section>
-<p id="status" class="muted"></p>
-<form id="composer" class="composer">
-  <textarea id="input" rows="2" maxlength="{{ max_chars }}" placeholder="Nhập tin nhắn..." autocomplete="off"></textarea>
-  <button type="submit" id="send">Gửi</button>
-</form>
-<button id="end" class="secondary">Kết thúc hội thoại</button>
 </div>
+<div id="confirm" class="sheet" hidden>
+  <div class="sheet-card">
+    <p><b>Kết thúc hội thoại?</b></p>
+    <p class="muted">Bạn không quay lại nhiệm vụ này được.</p>
+    <div class="row"><button class="btn ghost" id="cancel-end" type="button">Ở lại</button><button class="btn" id="ok-end" type="button">Kết thúc</button></div>
+  </div>
 </div>
 {% endblock %}
 {% block scripts %}<script>window.NCKH_SID = "{{ sid }}";</script><script src="/static/app.js"></script>{% endblock %}

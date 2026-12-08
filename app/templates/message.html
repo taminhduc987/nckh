@@ -1,5 +1,7 @@
 {% extends "base.html" %}
+{% block step %}{% endblock %}
+{% block wrapclass %}narrow center{% endblock %}
 {% block body %}
-<h1>{{ title }}</h1><p>{{ body }}</p>
-{% if retry %}<p><a href="/flow">Thử lại</a></p>{% endif %}
+<h1>{{ title }}</h1><p class="lead">{{ body }}</p>
+{% if retry %}<p><a class="btn" href="/flow">Thử lại</a></p>{% endif %}
 {% endblock %}

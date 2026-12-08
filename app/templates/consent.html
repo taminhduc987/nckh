@@ -1,25 +1,23 @@
 {% extends "base.html" %}
+{% block step %}1{% endblock %}
+{% block wrapclass %}narrow{% endblock %}
 {% block body %}
-<h1>Thông tin và đồng ý tham gia</h1>
-<p class="muted">Phiên bản {{ version }} — BẢN NHÁP, cần giảng viên hướng dẫn duyệt trước khi dùng chính thức.</p>
-<div class="card prose">
-  <p><b>Mục đích.</b> Nhóm nghiên cứu sinh viên Trường Đại học Thủy lợi tìm hiểu cách người dùng Việt Nam trò chuyện với trợ lý ảo chăm sóc khách hàng, để so sánh với người dùng do máy mô phỏng.</p>
-  <p><b>Bạn sẽ làm gì.</b> Đóng vai khách hàng theo một kịch bản có sẵn (thông tin trong kịch bản là hư cấu) và nhắn tin với trợ lý ảo. Có 1 nhiệm vụ luyện tập và vài nhiệm vụ chính, mỗi nhiệm vụ có vài câu hỏi ngắn.</p>
-  <p><b>Dữ liệu thu thập.</b> Nội dung tin nhắn; thời gian soạn tin, số lần xóa, số lần dán bị chặn (không ghi từng phím); câu trả lời khảo sát (nhóm tuổi, vùng miền, thiết bị, thói quen gõ). Không thu tên, email, số điện thoại, địa chỉ IP.</p>
-  <p><b>Bên thứ ba.</b> Tin nhắn của bạn được gửi tới dịch vụ mô hình ngôn ngữ của bên thứ ba để tạo câu trả lời của trợ lý.</p>
-  <p><b>Lưu trữ và công bố.</b> Dữ liệu lưu trên máy chủ của nhóm. Bản công bố kèm bài báo chỉ gồm dữ liệu đã ẩn danh. [Thời hạn lưu dữ liệu thô: CHƯA CHỐT]</p>
-  <p><b>Quyền rút lui.</b> Bạn có thể dừng bất cứ lúc nào và yêu cầu xóa dữ liệu bằng nút “Rút khỏi nghiên cứu”.</p>
-  <p><b>Thù lao.</b> [CHƯA CHỐT]. Bạn nhận mã thù lao ở trang cuối.</p>
-</div>
-{% if error %}<p class="err">{{ error }}</p>{% endif %}
-<form method="post" action="/consent" class="card">
-  <label class="chk"><input type="checkbox" name="c_purpose"> Tôi đã đọc và hiểu mục đích nghiên cứu.</label>
-  <label class="chk"><input type="checkbox" name="c_data"> Tôi đồng ý cho nhóm thu thập các dữ liệu nêu trên.</label>
-  <label class="chk"><input type="checkbox" name="c_third_party"> Tôi hiểu tin nhắn được gửi tới dịch vụ mô hình ngôn ngữ bên thứ ba.</label>
-  <label class="chk"><input type="checkbox" name="c_no_pii"> Tôi sẽ KHÔNG nhập thông tin cá nhân thật của mình, chỉ dùng thông tin trong kịch bản.</label>
-  <label class="chk"><input type="checkbox" name="c_withdraw"> Tôi biết mình có thể rút lui và yêu cầu xóa dữ liệu bất cứ lúc nào.</label>
-  <label class="chk"><input type="checkbox" name="c_age"> Tôi từ 18 tuổi trở lên.</label>
-  <button type="submit">Tôi đồng ý tham gia</button>
+<h1>Trước khi bắt đầu</h1>
+<dl class="facts card">
+  <div><dt>Mục đích</dt><dd>So sánh cách người Việt và máy mô phỏng trò chuyện với trợ lý chăm sóc khách hàng. Nhóm sinh viên ĐH Thủy lợi thực hiện.</dd></div>
+  <div><dt>Bạn làm gì</dt><dd>Đóng vai khách theo kịch bản hư cấu: 1 lượt thử, vài nhiệm vụ chính.</dd></div>
+  <div><dt>Thu thập</dt><dd>Tin nhắn, thời gian soạn, số lần xóa, câu trả lời khảo sát. Không thu tên, email, SĐT, IP.</dd></div>
+  <div><dt>Bên thứ ba</dt><dd>Tin nhắn được gửi tới dịch vụ mô hình ngôn ngữ để tạo câu trả lời.</dd></div>
+  <div><dt>Công bố</dt><dd>Chỉ dữ liệu đã ẩn danh. Thời hạn lưu: <em>chưa chốt</em>.</dd></div>
+  <div><dt>Thù lao</dt><dd><em>Chưa chốt</em>. Nhận mã ở bước cuối.</dd></div>
+  <div><dt>Rút lui</dt><dd>Bất cứ lúc nào, dữ liệu bị xóa.</dd></div>
+</dl>
+<p class="muted small">Bản {{ version }} · bản nháp, chờ giảng viên hướng dẫn duyệt.</p>
+<form method="post" action="/consent" class="stack">
+  <label class="check"><input type="checkbox" name="c_agree"><span>Tôi đã đọc, đồng ý tham gia và từ 18 tuổi trở lên.</span></label>
+  <label class="check"><input type="checkbox" name="c_no_pii"><span>Tôi sẽ chỉ dùng thông tin trong kịch bản, không nhập thông tin thật của mình.</span></label>
+  {% if error %}<p class="err">{{ error }}</p>{% endif %}
+  <button type="submit" class="btn">Đồng ý và tiếp tục</button>
 </form>
 {% include "_withdraw.html" %}
 {% endblock %}
