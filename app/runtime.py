@@ -87,7 +87,7 @@ def _vietnamize_info() -> dict | None:
     if not p.exists():
         return None
     m = json.loads(p.read_text(encoding="utf-8"))
-    return {k: m.get(k) for k in ("version", "seed", "domain", "lang", "out", "vi_names_sha256")}
+    return {k: m.get(k) for k in ("version", "seed", "domains", "lang", "out", "vi_names_sha256")}
 
 
 class Live:

@@ -18,11 +18,12 @@ from vietnamize import ADDR_KEYS, build_overlay  # noqa: E402
 from tau2.utils.utils import DATA_DIR  # noqa: E402
 
 VI = Path("tau2/domains/retail/vi")
+VI_AIR = Path("tau2/domains/airline/vi")
 
 
-def _load(root):
-    db = json.loads((root / VI / "db.json").read_text(encoding="utf-8"))
-    raw = json.loads((root / VI / "tasks.json").read_text(encoding="utf-8"))
+def _load(root, vi=VI):
+    db = json.loads((root / vi / "db.json").read_text(encoding="utf-8"))
+    raw = json.loads((root / vi / "tasks.json").read_text(encoding="utf-8"))
     return db, raw["tasks"] if isinstance(raw, dict) else raw
 
 
@@ -68,8 +69,8 @@ def test_no_english_leftovers_in_plan_tasks(overlay):
     out, man = overlay
     plan = json.loads((REPO / "app/task_plan.json").read_text(encoding="utf-8"))
     ids = {t["task_id"] for t in plan["tasks"] + [plan["practice"]] if t["domain"] == "retail"}
-    assert not (ids & set(man["scenario_leftovers"])), man["scenario_leftovers"]
-    assert man["scenario_leftovers"] == {}  # hiện tại cả 114 task đều sạch
+    assert not (ids & set(man["scenario_leftovers"]["retail"])), man["scenario_leftovers"]
+    assert man["scenario_leftovers"] == {"retail": {}, "airline": {}}  # cả 114 + 50 task đều sạch tên/địa chỉ
 
 
 def test_deterministic(overlay, tmp_path):
@@ -78,12 +79,75 @@ def test_deterministic(overlay, tmp_path):
     assert man2["out"] == man["out"]
 
 
+def test_source_data_untouched(overlay):
+    """Overlay KHÔNG được ghi vào data gốc của SEATauBench (qua symlink)."""
+    out, man = overlay
+    for d in ("retail", "airline"):
+        vi = DATA_DIR / "tau2/domains" / d / "vi"
+        from vietnamize import sha
+        assert sha(vi / "db.json") == man["src"][d]["db.json"] != man["out"][d]["db.json"]
+        assert not (out / "tau2/domains" / d / "vi").is_symlink()
+
+
+def test_airline_ids_consistent(overlay):
+    out, _ = overlay
+    (db0, t0), (db1, t1) = _load(DATA_DIR, VI_AIR), _load(out, VI_AIR)
+    assert db1["flights"] == db0["flights"] and set(db1["reservations"]) == set(db0["reservations"])
+    for uid, u in db1["users"].items():
+        assert u["user_id"] == uid and all(db1["reservations"][r]["user_id"] == uid for r in u["reservations"])
+        assert u["address"] == db0["users"][[k for k in db0["users"] if k.endswith(uid[-5:]) and
+                                              db0["users"][k]["dob"] == u["dob"]][0]]["address"]
+    for rid, r in db0["reservations"].items():
+        n = db1["reservations"][rid]
+        assert len(n["passengers"]) == len(r["passengers"])
+        assert [p["dob"] for p in n["passengers"]] == [p["dob"] for p in r["passengers"]]
+    for t in t1:
+        for a in t["evaluation_criteria"]["actions"] or []:
+            if "user_id" in a["arguments"]:
+                assert a["arguments"]["user_id"] in db1["users"], (t["id"], a)
+    s = json.dumps([t["user_scenario"] for t in t1], ensure_ascii=False)
+    assert "Philadelphia" in s and "LaGuardia" in s  # thành phố sân bay giữ nguyên
+
+
 def test_gold_still_passes_on_overlay(overlay):
-    """Bằng chứng ID nhất quán đầu-cuối: evaluator gốc replay gold trajectory trên DB Việt hóa -> 114/114."""
+    """Bằng chứng ID nhất quán đầu-cuối: evaluator gốc replay gold trajectory trên DB Việt hóa -> 114/114, 50/50."""
     out, _ = overlay
     rep = out / "gold.json"
     env = dict(os.environ, TAU2_DATA_DIR=str(out))
-    subprocess.run([sys.executable, str(REPO / "viet_gym/verify_gold.py"), "--domains", "retail", "--out", str(rep)],
+    subprocess.run([sys.executable, str(REPO / "viet_gym/verify_gold.py"), "--out", str(rep)],
                    env=env, check=True, capture_output=True)
-    r = json.loads(rep.read_text())["domains"]["retail"]
-    assert r["gold_pass"] == r["n_tasks"] == 114, r["gold_fail"]
+    doms = json.loads(rep.read_text())["domains"]
+    assert doms["retail"]["gold_pass"] == doms["retail"]["n_tasks"] == 114, doms["retail"]["gold_fail"]
+    assert doms["airline"]["gold_pass"] == doms["airline"]["n_tasks"] == 50, doms["airline"]["gold_fail"]
+
+
+def test_lookup_is_diacritic_sensitive_documented(overlay):
+    """GHI NHẬN rủi ro thiết kế (chưa quyết): tool gốc find_user_id_by_name_zip so khớp có dấu, nên tên gõ
+    không dấu (vd. "Pham", "Quoc Bao") hoặc tách sai họ/tên (vd. "Bảo" + "Phạm") KHÔNG tìm thấy user. Sau Việt hóa,
+    điều kiện gõ không dấu bị bất lợi cơ học ở bước xác thực (agent phải tự khôi phục dấu). Nếu Đức đổi quyết
+    định (vd. tra cứu bỏ dấu), test này phải đổi theo, và sim/ phải dùng cùng cơ chế."""
+    out, man = overlay
+    mp = man["mapping"]["retail"]
+    first, last = mp["first_name"]["Ethan"], mp["last_name"]["Garcia"]  # user gốc ethan_garcia_1261, zip 80280
+    from vietnamize import slug
+    first_ascii = " ".join(slug(w).capitalize() for w in first.split())
+    cases = [(first, last), (first.lower(), last.lower()), (first_ascii, slug(last).capitalize()),
+             (first.split()[-1], last)]
+    code = (
+        "import sys,json; sys.path.insert(0, %r)\n"
+        "from loguru import logger; logger.remove()\n"
+        "from scoring import _vi_environment\n"
+        "from tau2.data_model.message import ToolCall\n"
+        "env=_vi_environment('retail','vi')\n"
+        "res=[]\n"
+        "for f,l in %r:\n"
+        "    r=env.get_response(ToolCall(id='x',name='find_user_id_by_name_zip',"
+        "arguments={'first_name':f,'last_name':l,'zip':'80280'}))\n"
+        "    res.append(not r.error)\n"
+        "print(json.dumps(res))\n"
+    ) % (str(REPO / "viet_gym"), cases)
+    env = dict(os.environ, TAU2_DATA_DIR=str(out))
+    res = json.loads(subprocess.run([sys.executable, "-c", code], env=env, check=True, capture_output=True,
+                                    text=True).stdout.strip().splitlines()[-1])
+    # có dấu đúng: tìm thấy (kể cả chữ thường); bỏ dấu hoặc chỉ lấy tên cuối: KHÔNG tìm thấy
+    assert res == [True, True, False, False], (cases, res)

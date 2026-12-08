@@ -42,7 +42,7 @@
   - `score_runs.py`: chấm offline bằng evaluator gốc (`viet_gym/scoring.py`): DB + ACTION + COMMUNICATE + NL_ASSERTION, judge cấu hình được (`--judge-llm`/`NCKH_JUDGE_LLM`, mặc định upstream `azure/gpt-4.1-mini`; `stub` = không gọi API). Ghi `sessions.reward` + bảng `scores`. `--tau2-results` chấm lại run mô phỏng **cùng judge**. Luôn in ước tính chi phí, cần `--yes` mới gọi API.
   - `pilot.py`: pilot end-to-end qua đúng luồng web, agent LLM thật + user simulator gốc (không có người thật). Không `--yes` thì chỉ ước tính chi phí.
 - `viet_gym/scoring.py`, `viet_gym/verify_gold.py`: gold trajectory vi đạt 114/114 retail, 50/50 airline; đánh dấu task `passive_db_pass` (agent thụ động vẫn đạt DB) vào `task_plan.json`.
-- `scripts/vietnamize/`: Việt hóa tên/địa chỉ retail DB + 114 task thành overlay `TAU2_DATA_DIR` (không sửa SEATauBench); gold vẫn 114/114. Docker build sẵn ở `/opt/nckh_vi_data` (chỉ dùng khi đặt `TAU2_DATA_DIR`).
+- `scripts/vietnamize/`: Việt hóa tên/địa chỉ retail (114 task) + tên airline (50 task) thành overlay `TAU2_DATA_DIR` (không sửa SEATauBench); gold vẫn 114/114, 50/50. Tool tra cứu tên so khớp CÓ DẤU (test ghi nhận rủi ro cho điều kiện không dấu). Docker build sẵn ở `/opt/nckh_vi_data` (chỉ dùng khi đặt `TAU2_DATA_DIR`).
 - `docs/data_contract.md`: hợp đồng schema export (v1.0). `select_tasks.py` sinh `task_plan.json`: hiện là **đề xuất** 20 task (12 retail, 8 airline) + practice retail/73, Đức chưa duyệt.
   - `templates/`, `static/`: UI v2 (không dùng font hay CDN ngoài để không lộ IP người tham gia).
 - `Dockerfile`, `render.yaml`: deploy Render (Docker, free plan, `NCKH_DEMO=1`).
@@ -79,7 +79,7 @@ NCKH_DEMO=1 SEATAU_DIR=$PWD uvicorn main:app --app-dir <repo>/app --workers 1 --
 ## 7. Việc còn mở
 - Chọn agent model.
 - Consent chính thức và IRB/chấp thuận đạo đức (hỏi GVHD).
-- Việt hóa: retail đã có script (chờ Đức duyệt quy ước tên/địa chỉ); airline chưa làm.
+- Việt hóa: retail + airline đã có script (overlay, chưa bật trên web), chờ Đức duyệt quy ước tên và cách xử lý tra cứu tên không dấu.
 - Duyệt `task_plan.json` đề xuất (5/20 task là kiểu "agent phải từ chối/không ghi DB": agent thụ động vẫn đạt DB reward).
 - Host thu thật: code đã hỗ trợ Postgres; Đức cần tạo DB (đề xuất Neon free, Singapore) + chọn gói Render (free ngủ 15 phút).
 - Hướng dẫn user simulator tiếng Việt (b), script thống kê (d), improved simulator (e).

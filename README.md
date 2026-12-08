@@ -19,7 +19,7 @@ Mỗi hội thoại lưu thành `SimulationRun` JSON (cùng định dạng outpu
     cấu hình được, ghi bảng `scores`; `--tau2-results` chấm lại run mô phỏng cùng judge (xem `docs/data_contract.md`).
   - `pilot.py` pilot end-to-end (agent LLM thật + user simulator gốc, không có người thật), in ước tính chi phí trước.
 - `viet_gym/scoring.py`, `viet_gym/verify_gold.py` — gold trajectory vi: 114/114 retail, 50/50 airline.
-- `scripts/vietnamize/` — Việt hóa tên/địa chỉ retail thành overlay `TAU2_DATA_DIR` (gold vẫn 114/114).
+- `scripts/vietnamize/` — Việt hóa tên/địa chỉ retail + tên airline thành overlay `TAU2_DATA_DIR` (gold vẫn 114/114, 50/50).
 - `docs/data_contract.md` — schema export (v1.0), khóa bằng test.
   - `select_tasks.py` sinh `task_plan.json` theo tiêu chí ghi trong docstring (độ khó τ² gốc, độ dài kịch bản,
     phân tầng, seed). `task_plan.json` hiện là ĐỀ XUẤT 20 task (12 retail + 8 airline) + 1 practice.
@@ -65,6 +65,6 @@ NCKH_TEST_DATABASE_URL=postgresql://... python -m pytest <web>/app/tests/test_ap
 ## Chưa làm / cần quyết
 - Consent là BẢN NHÁP (thời hạn lưu, thù lao, tên nhà cung cấp LLM chưa điền); cần GVHD duyệt.
 - Chưa chốt agent model; chưa có SSE (agent trả lời một lần khi xong lượt).
-- Việt hóa: retail xong (overlay, chưa bật trên web); airline chưa làm.
+- Việt hóa: retail + airline xong (overlay, chưa bật trên web); chờ Đức duyệt quy ước tên + cách tra cứu tên không dấu.
 - Env sống trong RAM: restart server làm hội thoại dở không tiếp tục được (`lost_session`), nhưng lịch sử tới
   lượt cuối vẫn còn trong bảng `runs` (status `partial`). Render free ngủ/deploy lại → dùng gói trả phí khi thu thật.

@@ -117,7 +117,7 @@ Các khóa: `seatau_commit, app_commit, python, litellm, demo, agent_llm, agent_
 lang_components, max_steps, max_errors, typing_mode, tasks_per_participant, task_plan, asset_sha256_16, vietnamize`.
 - `asset_sha256_16`: sha256[:16] của `policy.md, tools.json, db.json, tasks.json` bản `vi` mỗi domain → biết chắc
   dùng bản gốc hay bản Việt hóa.
-- `vietnamize`: `null` (data gốc) hoặc `{version, seed, domain, lang, out{db.json,tasks.json sha256}, vi_names_sha256}`.
+- `vietnamize`: `null` (data gốc) hoặc `{version, seed, domains, lang, out{<domain>{db.json,tasks.json sha256}}, vi_names_sha256}`.
 - `task_plan`: nguyên văn `app/task_plan.json`, gồm cờ `passive_db_pass` (mục 5).
 - Đổi bất kỳ khóa nào → `config_hash` mới. Phân tích nên lọc theo `config_hash`.
 
@@ -129,9 +129,11 @@ Toàn bộ benchmark: 11/114 retail, 24/50 airline. Phân tích chính nên báo
 (hoặc chỉ tính khi `reward_basis` có thành phần phân biệt được như NL_ASSERTION/COMMUNICATE).
 
 ## 6. Dữ liệu Việt hóa (`scripts/vietnamize/`)
-Overlay `TAU2_DATA_DIR` chỉ thay `tau2/domains/retail/vi/{db.json,tasks.json}`; ánh xạ ghi ở
-`<overlay>/nckh_vietnamize_manifest.json`. ID giữ nguyên trừ `user_id`/email (đổi phần chữ, giữ phần số). Trong
-`runs/` của phiên dùng overlay, tên/địa chỉ là bản Việt; `task_id` không đổi.
+Overlay `TAU2_DATA_DIR` chỉ thay `tau2/domains/{retail,airline}/vi/{db.json,tasks.json}`; ánh xạ ghi ở
+`<overlay>/nckh_vietnamize_manifest.json` (theo domain). Retail: tên, user_id/email (đổi phần chữ, giữ phần số),
+địa chỉ (giữ zip). Airline: chỉ tên (user, saved_passengers, passengers), user_id, email; địa chỉ và thành phố
+sân bay giữ nguyên. `task_id`, order/reservation/item/product/payment id không đổi. Trong `runs/` của phiên dùng
+overlay, tên/địa chỉ là bản Việt. `run_config.vietnamize` cho biết phiên có dùng overlay hay không.
 
 ## 7. Lịch sử phiên bản
 - `1.0` (PR "Nối agent thật và chấm điểm gốc"): khóa cột 5 bảng CSV, thêm `scores.csv`, `SCHEMA_VERSION`;
