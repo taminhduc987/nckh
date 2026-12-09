@@ -56,11 +56,12 @@ services:
     envVars:
       - key: NCKH_DEMO
         value: "0"
-      # Pilot MIỄN PHÍ (Đức chốt 2026-12-09): Qwen3-235B-A22B bản free trên OpenRouter (mốc của SEATauBench).
-      # Cần OPENROUTER_API_KEY (tạo tại openrouter.ai/keys, nhập trên dashboard). Free tier bị giới hạn số request/ngày.
-      # Nếu model free bị gỡ: đổi sang model ":free" khác có hỗ trợ tool calling rồi push.
+      # Pilot MIỄN PHÍ (Đức chốt 2026-12-09). Qwen3-235B-A22B không còn bản ":free" trên OpenRouter (kiểm
+      # /api/v1/models ngày 2026-12-09: cả qwen3-235b-a22b:free lẫn -2507:free đều đã gỡ) -> dùng Gemma 4 31B
+      # bản free (có tool calling, đa ngôn ngữ). Chỉ để kiểm đường ống, KHÔNG phải model nghiên cứu.
+      # Cần OPENROUTER_API_KEY (nhập trên dashboard). Free tier bị giới hạn số request/ngày.
       - key: NCKH_AGENT_LLM
-        value: openrouter/qwen/qwen3-235b-a22b-2507:free
+        value: openrouter/google/gemma-4-31b-it:free
       - key: NCKH_AGENT_LLM_ARGS
         value: '{"temperature": 0.0}'
       - key: NCKH_SEED
