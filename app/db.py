@@ -53,7 +53,7 @@ SCHEMA = [
 # ---- Hợp đồng dữ liệu export (docs/data_contract.md) ----
 # Thứ tự cột CSV CỐ ĐỊNH, không phụ thuộc thứ tự cột trong DB (DB cũ được migrate thì cột mới nằm cuối bảng).
 # Đổi bất kỳ danh sách nào ở đây = đổi hợp đồng: tăng EXPORT_SCHEMA_VERSION, cập nhật docs + test.
-EXPORT_SCHEMA_VERSION = "1.0"
+EXPORT_SCHEMA_VERSION = "1.1"
 SCORE_COLS = ["session_id", "scored_at", "scorer_version", "eval_type", "judge_llm", "judge_args",
               "judge_calls", "judge_cost", "seatau_commit", "tau2_data_dir", "termination_reason",
               "reward", "reward_basis", "db_reward", "env_assertion_reward", "action_reward",
@@ -66,9 +66,9 @@ EXPORT_COLUMNS = {
     "sessions": ["id", "participant", "config_hash", "domain", "task_id", "position", "is_practice",
                  "typing_condition", "started_at", "ended_at", "end_reason", "n_user_turns", "reward",
                  "agent_cost", "prompt_tokens", "completion_tokens", "agent_llm", "error",
-                 "started_iso", "ended_iso"],
+                 "started_iso", "ended_iso", "llm_retries"],  # 1.1: + llm_retries
     "turns": ["session_id", "turn", "sent_at", "n_chars", "diacritic_ratio", "compose_ms", "n_deletes",
-              "n_paste_blocked", "agent_latency_ms", "agent_cost", "sent_iso"],
+              "n_paste_blocked", "agent_latency_ms", "agent_cost", "sent_iso", "llm_retries"],  # 1.1
     "post_task": ["session_id", "solved", "satisfaction", "scenario_clear", "followed_typing", "comment",
                   "created_iso"],
     "scores": SCORE_COLS,
@@ -77,8 +77,9 @@ EXPORT_COLUMNS = {
 # Cột thêm sau bản đầu: tự bổ sung khi mở DB cũ (ALTER TABLE ADD COLUMN).
 MIGRATIONS = {
     "participants": {"paid_at": "DOUBLE PRECISION", "note": "TEXT"},
-    "sessions": {"prompt_tokens": "INTEGER", "completion_tokens": "INTEGER", "agent_llm": "TEXT"},
-    "turns": {"agent_cost": "DOUBLE PRECISION"},
+    "sessions": {"prompt_tokens": "INTEGER", "completion_tokens": "INTEGER", "agent_llm": "TEXT",
+                 "llm_retries": "INTEGER"},
+    "turns": {"agent_cost": "DOUBLE PRECISION", "llm_retries": "INTEGER"},
 }
 
 

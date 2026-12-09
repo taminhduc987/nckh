@@ -32,6 +32,7 @@
 
 ## 3. Cấu trúc repo
 - `viet_gym/viet_gym_env.py`: `VietUserGymEnv(UserGymEnv)`, dựng orchestrator giống hệt `build_text_orchestrator` (đường của `tau2 run --lang-id vi`).
+- `viet_gym/llm_retry.py`: bọc `generate` của agent (pilot bọc thêm user simulator) để 429/5xx/timeout được thử lại với exponential backoff + jitter thay vì kết thúc phiên (`NCKH_LLM_RETRIES`, mặc định 6). Số retry ghi vào `usage.nckh_llm_retries` và cột export `llm_retries` (schema 1.1).
 - `viet_gym/test_viet_gym_env.py`: test parity với `tau2 run --lang-id vi`, kèm test e2e bằng mock LLM.
 - `app/`: FastAPI + Jinja2 + JS thuần. DB: Postgres qua `DATABASE_URL` (thu thật) hoặc SQLite (local/test), `db.py`. Mỗi hội thoại lưu thành `SimulationRun` JSON trong bảng `runs` (+ bản `partial` sau mỗi lượt).
   - `main.py`: luồng mã tham gia → consent → khảo sát → task → câu hỏi sau task → mã thù lao (HMAC). Có `/withdraw` để xóa dữ liệu. Admin: `/admin/login` (cookie), `/admin`, `/admin/codes` (mã + thù lao + đã trả), export zip CSV/JSONL/runs (pid đã salt). Trần chi phí `NCKH_BUDGET_USD`. `/healthz`.
@@ -53,7 +54,7 @@ Xem chi tiết trong `README.md`. Tóm tắt:
 git clone https://github.com/SEACrowd/SEATauBench && cd SEATauBench && git checkout 312f3e6
 uv venv -p 3.12 && uv pip install -e ".[gym]" fastapi jinja2 python-multipart uvicorn pytest httpx "psycopg[binary,pool]"
 # Test (không tốn API nhờ mock_response/judge stub; ~8 phút vì kiểm gold 164 task + overlay; thêm NCKH_TEST_DATABASE_URL=... để chạy app test trên Postgres):
-python -m pytest <repo>/viet_gym/test_viet_gym_env.py <repo>/app/tests/test_app.py <repo>/scripts/vietnamize/test_vietnamize.py -q
+python -m pytest <repo>/viet_gym/test_viet_gym_env.py <repo>/viet_gym/test_llm_retry.py <repo>/app/tests/test_app.py <repo>/scripts/vietnamize/test_vietnamize.py -q
 # Chạy local ở chế độ demo (agent giả):
 NCKH_DEMO=1 SEATAU_DIR=$PWD uvicorn main:app --app-dir <repo>/app --workers 1 --port 8000
 ```

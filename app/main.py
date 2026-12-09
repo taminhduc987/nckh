@@ -87,15 +87,15 @@ def finalize(sid: str, end_reason: str, info: dict | None = None, reward: float 
     """Kết thúc phiên: lưu SimulationRun đầy đủ (cùng định dạng `tau2 run`) vào bảng runs."""
     live = envs.get(sid)
     run = live.env.simulation_run if live else None
-    u = {"agent_cost": None, "prompt_tokens": None, "completion_tokens": None}
+    u = {"agent_cost": None, "prompt_tokens": None, "completion_tokens": None, "llm_retries": None}
     if run is not None:
         db.save_run(sid, "final", run.model_dump_json())
         u = usage_totals(run.messages)
     db.exec("UPDATE sessions SET ended_at=?, end_reason=?, reward=?, agent_cost=COALESCE(?, agent_cost), "
             "prompt_tokens=COALESCE(?, prompt_tokens), completion_tokens=COALESCE(?, completion_tokens), "
-            "run_path=? WHERE id=? AND ended_at IS NULL",
+            "llm_retries=COALESCE(?, llm_retries), run_path=? WHERE id=? AND ended_at IS NULL",
             (time.time(), end_reason, reward, u["agent_cost"], u["prompt_tokens"], u["completion_tokens"],
-             "db:runs" if run is not None else None, sid))
+             u["llm_retries"], "db:runs" if run is not None else None, sid))
     envs.drop(sid)
 
 
@@ -104,8 +104,8 @@ def save_partial(sid: str, live, obs_msgs):
     msgs = [m.model_dump(mode="json") for m in obs_msgs]
     db.save_run(sid, "partial", json.dumps({"partial": True, "messages": msgs}, ensure_ascii=False))
     u = usage_totals(obs_msgs)
-    db.exec("UPDATE sessions SET agent_cost=?, prompt_tokens=?, completion_tokens=? WHERE id=?",
-            (u["agent_cost"], u["prompt_tokens"], u["completion_tokens"], sid))
+    db.exec("UPDATE sessions SET agent_cost=?, prompt_tokens=?, completion_tokens=?, llm_retries=? WHERE id=?",
+            (u["agent_cost"], u["prompt_tokens"], u["completion_tokens"], u["llm_retries"], sid))
     return u
 
 
@@ -327,18 +327,21 @@ def api_message(request: Request, sid: str, body: MsgIn):
         live.n_turns += 1
         live.transcript.append(("user", text))
         live.transcript += [("agent", t) for t in info.get("agent_messages", [])]
-        prev_cost = live.cost
+        prev_cost, prev_retries = live.cost, live.retries
         if done:
             run = live.env.simulation_run
             if run is not None:
-                live.cost = usage_totals(run.messages)["agent_cost"]
+                ut = usage_totals(run.messages)
+                live.cost, live.retries = ut["agent_cost"], ut["llm_retries"]
         else:
-            live.cost = save_partial(sid, live, live.env._user.observation)["agent_cost"]
+            ut = save_partial(sid, live, live.env._user.observation)
+            live.cost, live.retries = ut["agent_cost"], ut["llm_retries"]
         db.upsert("turns", {"session_id": sid, "turn": live.n_turns, "sent_at": t0, "n_chars": len(text),
                             "diacritic_ratio": diacritic_ratio(text), "compose_ms": body.compose_ms,
                             "n_deletes": body.n_deletes, "n_paste_blocked": body.n_paste_blocked,
                             "agent_latency_ms": latency,
-                            "agent_cost": round(live.cost - prev_cost, 8)},
+                            "agent_cost": round(live.cost - prev_cost, 8),
+                            "llm_retries": live.retries - prev_retries},
                   ["session_id", "turn"])
         db.exec("UPDATE sessions SET n_user_turns=? WHERE id=?", (live.n_turns, sid))
         if done:
