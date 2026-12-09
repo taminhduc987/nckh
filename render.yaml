@@ -58,10 +58,13 @@ services:
         value: "0"
       # Pilot MIỄN PHÍ (Đức chốt 2026-12-09). Qwen3-235B-A22B không còn bản ":free" trên OpenRouter (kiểm
       # /api/v1/models ngày 2026-12-09: cả qwen3-235b-a22b:free lẫn -2507:free đều đã gỡ) -> dùng Gemma 4 31B
-      # bản free (có tool calling, đa ngôn ngữ). Chỉ để kiểm đường ống, KHÔNG phải model nghiên cứu.
-      # Cần OPENROUTER_API_KEY (nhập trên dashboard). Free tier bị giới hạn số request/ngày.
+      # bản free. 2026-12-09: Gemma free bị 429 upstream liên tục (pilot C3277D70 hỏng sau ~78 s retry;
+      # benchmark teamday.ai 11/2026: gemma-4-31b-it:free 0/20, mọi lỗi là 429) -> đổi sang
+      # nvidia/nemotron-3-ultra-550b-a55b:free (20/20 trả lời, tool calling đạt trong cùng benchmark).
+      # Chỉ để kiểm đường ống, KHÔNG phải model nghiên cứu; endpoint free có thể log prompt -> không cho người thật.
+      # Cần OPENROUTER_API_KEY (nhập trên dashboard). Free tier: ~20 req/phút, giới hạn req/ngày theo model.
       - key: NCKH_AGENT_LLM
-        value: openrouter/google/gemma-4-31b-it:free
+        value: openrouter/nvidia/nemotron-3-ultra-550b-a55b:free
       - key: NCKH_AGENT_LLM_ARGS
         value: '{"temperature": 0.0}'
       - key: NCKH_SEED
