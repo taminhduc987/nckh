@@ -9,9 +9,9 @@ nghiên cứu (user là LLM, không theo điều kiện kiểu gõ). Dữ liệu
         OPENAI_API_KEY=... python <repo>/app/pilot.py --sessions 2 --user-llm gpt-4.1-mini [--yes]
 
 Pilot MIỄN PHÍ (OpenRouter free tier, cần OPENROUTER_API_KEY; free tier giới hạn số request/ngày):
-    NCKH_DEMO=0 NCKH_AGENT_LLM=openrouter/google/gemma-4-31b-it:free NCKH_DATA_DIR=/tmp/nckh_pilot \
+    NCKH_DEMO=0 NCKH_AGENT_LLM=openrouter/nvidia/nemotron-3-ultra-550b-a55b:free NCKH_DATA_DIR=/tmp/nckh_pilot \
         OPENROUTER_API_KEY=... python <repo>/app/pilot.py --sessions 2 \
-        --user-llm openrouter/google/gemma-4-31b-it:free --yes
+        --user-llm openrouter/nvidia/nemotron-3-ultra-550b-a55b:free --yes
 
 Không có --yes: chỉ in ƯỚC TÍNH chi phí rồi dừng (không gọi API).
 Ghi log tái lập (model ID, ngày, temperature, seed, commit SEATauBench + app, chi phí, token) vào
