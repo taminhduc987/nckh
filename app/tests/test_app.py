@@ -48,9 +48,9 @@ EXPORT_COLUMNS = {
     "sessions": ["id", "participant", "config_hash", "domain", "task_id", "position", "is_practice",
                  "typing_condition", "started_at", "ended_at", "end_reason", "n_user_turns", "reward",
                  "agent_cost", "prompt_tokens", "completion_tokens", "agent_llm", "error",
-                 "started_iso", "ended_iso"],
+                 "started_iso", "ended_iso", "llm_retries"],
     "turns": ["session_id", "turn", "sent_at", "n_chars", "diacritic_ratio", "compose_ms", "n_deletes",
-              "n_paste_blocked", "agent_latency_ms", "agent_cost", "sent_iso"],
+              "n_paste_blocked", "agent_latency_ms", "agent_cost", "sent_iso", "llm_retries"],
     "post_task": ["session_id", "solved", "satisfaction", "scenario_clear", "followed_typing", "comment",
                   "created_iso"],
     "scores": ["session_id", "scored_at", "scorer_version", "eval_type", "judge_llm", "judge_args",
@@ -152,7 +152,7 @@ def test_full_flow_and_export(client):
     for name, cols in EXPORT_COLUMNS.items():  # hợp đồng dữ liệu: docs/data_contract.md
         header = next(_csv.reader(io.StringIO(z.read(f"{name}.csv").decode("utf-8-sig"))))
         assert header == cols, (name, header)
-    assert z.read("SCHEMA_VERSION").decode().strip() == "1.0"
+    assert z.read("SCHEMA_VERSION").decode().strip() == "1.1"
     assert list(main.SURVEY_FIELDS) == EXPORT_COLUMNS["participants"][4:]  # đổi khảo sát = đổi hợp đồng
     cfg = json.loads(z.read("run_config.jsonl").decode().splitlines()[0])
     c = json.loads(cfg["config_json"])
@@ -278,3 +278,41 @@ def test_admin_ui_codes_paid_budget(client):
         assert "Tạm dừng" in c2.get(loc).text
     finally:
         main.settings.BUDGET_USD = old
+
+
+def test_llm_429_is_retried_not_session_ending(client, monkeypatch):
+    """Upstream 429 ở lượt đầu (sự cố pilot 2A371423): phiên KHÔNG kết thúc, số lần retry vào turns/sessions/export."""
+    import litellm
+    import llm_retry
+    import tau2.agent.llm_agent as agent_mod
+
+    monkeypatch.setattr(llm_retry, "_sleep", lambda s: None)
+    llm_retry.install()
+    inner = agent_mod.generate.__wrapped__
+    fails = {"n": 0}
+
+    def flaky(*a, **k):
+        if fails["n"] > 0:
+            fails["n"] -= 1
+            raise litellm.RateLimitError("upstream 429", llm_provider="openrouter", model="m")
+        return inner(*a, **k)
+
+    monkeypatch.setattr(agent_mod, "generate", llm_retry.with_retry(flaky))
+    _onboard(client, _new_code(client))
+    loc = client.get("/flow", follow_redirects=False).headers["location"]
+    sid = loc.split("/")[-1]
+    client.get(loc)
+    fails["n"] = 2  # hai lần 429 liên tiếp ở lượt người dùng đầu tiên
+    r = client.post(f"/api/task/{sid}/message", json={"text": "chao shop"})
+    assert r.status_code == 200, r.text
+    assert r.json() == {"agent_messages": ["Dạ em kiểm tra giúp anh/chị ạ."], "done": False}
+    fails["n"] = 1
+    r = client.post(f"/api/task/{sid}/message", json={"text": "minh muon doi hang"})
+    assert r.status_code == 200 and not r.json()["done"]
+    t = main.db.all("SELECT turn, llm_retries FROM turns WHERE session_id=? ORDER BY turn", (sid,))
+    assert [(x["turn"], x["llm_retries"]) for x in t] == [(1, 2), (2, 1)]
+    assert client.post(f"/api/task/{sid}/end").json()["done"]
+    s = main.db.one("SELECT end_reason, llm_retries, error FROM sessions WHERE id=?", (sid,))
+    assert s["end_reason"] == "user_end" and s["llm_retries"] == 3 and not s["error"]
+    run = json.loads(main.db.one("SELECT run_json FROM runs WHERE session_id=?", (sid,))["run_json"])
+    assert sum((m.get("usage") or {}).get("nckh_llm_retries", 0) for m in run["messages"]) == 3

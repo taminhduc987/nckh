@@ -68,6 +68,10 @@ def run(n_sessions: int, user_llm: str, user_args: dict, max_user_turns: int) ->
     from tau2.data_model.message import AssistantMessage
     from tau2.runner.build import build_user
 
+    import llm_retry  # viet_gym đã ở sys.path qua runtime/main
+    # agent đã được VietUserGymEnv bọc; pilot bọc thêm user simulator để free tier 429 không làm hỏng pilot
+    llm_retry.install(("tau2.agent.llm_agent", "tau2.user.user_simulator"))
+
     if settings.DEMO:
         raise SystemExit("NCKH_DEMO=1: pilot cần agent thật, đặt NCKH_DEMO=0.")
     client = TestClient(main.app)

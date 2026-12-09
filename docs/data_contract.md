@@ -1,4 +1,4 @@
-# Hợp đồng dữ liệu export (data contract) — phiên bản schema `1.0`
+# Hợp đồng dữ liệu export (data contract) — phiên bản schema `1.1`
 
 File này mô tả **chính xác** những gì `/admin/export` (web thu dữ liệu) và `app/score_runs.py` xuất ra, để pipeline
 phân tích (`analysis/`) đọc mà không phải đoán. Mọi thay đổi phá vỡ (xóa/đổi tên/đổi nghĩa/đổi thứ tự cột) phải:
@@ -15,7 +15,7 @@ Nguồn sự thật trong code: `app/db.py` (`EXPORT_SCHEMA_VERSION`, `EXPORT_CO
 
 | File | Nội dung |
 |---|---|
-| `SCHEMA_VERSION` | một dòng, vd. `1.0` |
+| `SCHEMA_VERSION` | một dòng, vd. `1.1` |
 | `README.txt` | mô tả ngắn (tiếng Việt), trùng ý với file này |
 | `run_config.jsonl` | mỗi dòng 1 cấu hình: `{"config_hash", "config_json", "created_at"}`; `config_json` là chuỗi JSON (mục 4) |
 | `participants.csv/.jsonl` | 1 dòng / người tham gia chưa rút lui |
@@ -71,12 +71,14 @@ Quy ước chung:
 | `agent_llm` | str | model litellm của agent |
 | `error` | str | lỗi hệ thống (nếu có) |
 | `started_iso`, `ended_iso` | ISO | |
+| `llm_retries` | int | tổng số lần thử lại LLM agent do lỗi tạm thời (429/5xx/timeout) trong phiên; trống = phiên trước schema 1.1. Phiên có retry > 0 có độ trễ cao hơn: nên dùng làm covariate/báo cáo riêng khi phân tích độ trễ, hài lòng |
 
 ### `turns.csv`
-`session_id, turn, sent_at, n_chars, diacritic_ratio, compose_ms, n_deletes, n_paste_blocked, agent_latency_ms, agent_cost, sent_iso`
+`session_id, turn, sent_at, n_chars, diacritic_ratio, compose_ms, n_deletes, n_paste_blocked, agent_latency_ms, agent_cost, sent_iso, llm_retries`
 - `diacritic_ratio`: tỉ lệ từ có dấu trong tin nhắn (`app/textstats.py`), 0..1 (biến kiểm tra tuân thủ điều kiện gõ).
 - `compose_ms`: từ ký tự đầu tới lúc gửi; `n_deletes`: số lần xóa; `n_paste_blocked`: số lần dán bị chặn.
 - `agent_latency_ms`: thời gian agent trả lời lượt đó; `agent_cost`: chi phí agent của riêng lượt đó (USD).
+- `llm_retries`: số lần thử lại LLM trong lượt đó (`agent_latency_ms` đã gồm thời gian chờ backoff).
 - Nội dung tin nhắn KHÔNG nằm ở đây mà trong `runs/`.
 
 ### `post_task.csv`
@@ -138,3 +140,5 @@ overlay, tên/địa chỉ là bản Việt. `run_config.vietnamize` cho biết 
 ## 7. Lịch sử phiên bản
 - `1.0` (PR "Nối agent thật và chấm điểm gốc"): khóa cột 5 bảng CSV, thêm `scores.csv`, `SCHEMA_VERSION`;
   các bảng cũ giữ nguyên cột và thứ tự như trước PR (DB tạo mới).
+- `1.1` (PR retry 429/5xx): thêm cột `llm_retries` vào CUỐI `sessions.csv` và `turns.csv` (cột cũ giữ nguyên thứ tự).
+  Trong `runs/`, `AssistantMessage.usage.nckh_llm_retries` ghi số retry của từng lời gọi.

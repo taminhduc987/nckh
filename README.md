@@ -33,6 +33,7 @@ Mỗi hội thoại lưu thành `SimulationRun` JSON (cùng định dạng outpu
 | `NCKH_DEMO` | `1` = agent trả lời câu cố định, có nút "Thử bản demo". `0` = gọi LLM thật. |
 | `NCKH_AGENT_LLM`, `NCKH_AGENT_LLM_ARGS` | model litellm của agent + args (temperature...). + API key của nhà cung cấp. |
 | `NCKH_BUDGET_USD` | trần chi phí agent toàn đợt; vượt thì không mở phiên mới. |
+| `NCKH_LLM_RETRIES`, `NCKH_LLM_BACKOFF_BASE_S`, `NCKH_LLM_BACKOFF_MAX_S` | retry LLM khi 429/5xx/timeout (mặc định 6 lần, backoff 2 s × 2^n, trần 60 s, full jitter). Xem `viet_gym/llm_retry.py`. |
 | `NCKH_SEED`, `NCKH_TYPING_MODE`, `NCKH_TASKS_PER_PARTICIPANT`, `NCKH_MAX_ACTIVE` | xem `settings.py`. |
 | `NCKH_ADMIN_TOKEN`, `NCKH_SESSION_SECRET` | secret. KHÔNG đổi SESSION_SECRET giữa đợt (mã thù lao phụ thuộc). |
 | `NCKH_CONSENT_VERSION`, `NCKH_CONSENT_*` | phiên bản + các chỗ trống của trang consent (nhà cung cấp LLM, nơi lưu, thời hạn, thù lao, liên hệ). |
@@ -56,7 +57,7 @@ Thử không tốn API: `NCKH_AGENT_LLM_ARGS='{"temperature":0,"mock_response":"
 
 ## Test
 ```bash
-cd SEATauBench && python -m pytest <repo>/viet_gym/test_viet_gym_env.py <repo>/app/tests/test_app.py \
+cd SEATauBench && python -m pytest <repo>/viet_gym/test_viet_gym_env.py <repo>/viet_gym/test_llm_retry.py <repo>/app/tests/test_app.py \
     <repo>/scripts/vietnamize/test_vietnamize.py -q        # ~8 phút, không gọi API
 # chạy test app trên Postgres thật (XÓA các bảng trong DB đó):
 NCKH_TEST_DATABASE_URL=postgresql://... python -m pytest <web>/app/tests/test_app.py -q

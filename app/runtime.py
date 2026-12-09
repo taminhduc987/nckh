@@ -30,8 +30,8 @@ def _pkg_version(name: str) -> str:
 
 
 def usage_totals(messages) -> dict:
-    """Tổng chi phí + token của agent trên danh sách message (AssistantMessage có cost/usage)."""
-    cost, pt, ct = 0.0, 0, 0
+    """Tổng chi phí + token + số lần retry LLM của agent trên danh sách message (AssistantMessage có cost/usage)."""
+    cost, pt, ct, rt = 0.0, 0, 0, 0
     for m in messages:
         if getattr(m, "role", None) != "assistant":
             continue
@@ -39,7 +39,8 @@ def usage_totals(messages) -> dict:
         u = m.usage or {}
         pt += u.get("prompt_tokens") or 0
         ct += u.get("completion_tokens") or 0
-    return {"agent_cost": cost, "prompt_tokens": pt, "completion_tokens": ct}
+        rt += int(u.get("nckh_llm_retries") or 0)
+    return {"agent_cost": cost, "prompt_tokens": pt, "completion_tokens": ct, "llm_retries": rt}
 
 
 def build_run_config(task_plan: dict) -> tuple[str, dict]:
@@ -97,6 +98,7 @@ class Live:
         self.last_active = time.time()
         self.n_turns = 0
         self.cost = 0.0  # chi phí agent tích lũy (USD) của phiên
+        self.retries = 0  # số lần retry LLM (429/5xx) tích lũy của phiên
         self.transcript: list[tuple[str, str]] = []  # (role, text) để hiển thị lại khi F5
 
 
