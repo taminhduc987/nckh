@@ -24,7 +24,7 @@ os.environ.pop("DATABASE_URL", None)
 if os.environ.get("NCKH_TEST_DATABASE_URL"):  # DB test riêng: xóa sạch trước khi chạy
     import psycopg
     with psycopg.connect(os.environ["NCKH_TEST_DATABASE_URL"], autocommit=True) as _c:
-        for _t in ("run_config", "participants", "sessions", "turns", "post_task", "runs"):
+        for _t in ("run_config", "participants", "sessions", "turns", "post_task", "runs", "scores"):
             _c.execute(f"DROP TABLE IF EXISTS {_t}")
     os.environ["NCKH_DATABASE_URL"] = os.environ["NCKH_TEST_DATABASE_URL"]
 else:
@@ -39,6 +39,25 @@ from assignment import assign  # noqa: E402
 from textstats import diacritic_ratio, find_pii, sanitize_user_text  # noqa: E402
 
 A = {"x-admin-token": "test-admin"}
+
+# Thứ tự cột CSV export đã cam kết trong docs/data_contract.md. Đổi ở đây = đổi hợp đồng (phải tăng
+# EXPORT_SCHEMA_VERSION và báo người dùng pipeline analysis/).
+EXPORT_COLUMNS = {
+    "participants": ["pid", "consent_version", "consent_iso", "finished",
+                     "age_band", "region", "device", "ime", "habit", "shop_freq"],
+    "sessions": ["id", "participant", "config_hash", "domain", "task_id", "position", "is_practice",
+                 "typing_condition", "started_at", "ended_at", "end_reason", "n_user_turns", "reward",
+                 "agent_cost", "prompt_tokens", "completion_tokens", "agent_llm", "error",
+                 "started_iso", "ended_iso"],
+    "turns": ["session_id", "turn", "sent_at", "n_chars", "diacritic_ratio", "compose_ms", "n_deletes",
+              "n_paste_blocked", "agent_latency_ms", "agent_cost", "sent_iso"],
+    "post_task": ["session_id", "solved", "satisfaction", "scenario_clear", "followed_typing", "comment",
+                  "created_iso"],
+    "scores": ["session_id", "scored_at", "scorer_version", "eval_type", "judge_llm", "judge_args",
+               "judge_calls", "judge_cost", "seatau_commit", "tau2_data_dir", "termination_reason",
+               "reward", "reward_basis", "db_reward", "env_assertion_reward", "action_reward",
+               "communicate_reward", "nl_reward", "n_nl_assertions", "n_nl_met", "language_correctness"],
+}
 
 
 @pytest.fixture()
@@ -111,9 +130,14 @@ def test_full_flow_and_export(client):
     assert len(turns) == 2 and turns[0]["diacritic_ratio"] == 0.0 and turns[0]["n_deletes"] == 2
 
     import score_runs
-    scored = score_runs.score(main.settings.DATABASE_URL, eval_type="env")  # 'all' cần LLM judge thật
+    # eval 'all' như tau2 run; judge stub (mock_response) để không gọi API
+    scored = score_runs.score(main.settings.DATABASE_URL, eval_type="all", judge_llm="stub")
     # agent giả không làm gì: task cần ghi DB phải 0; task kiểu "từ chối" (không có write action) có thể đạt 1
     assert len(scored) >= 3 and all(r in (0.0, 1.0) for _, r in scored) and any(r == 0.0 for _, r in scored)
+    sc = main.db.all("SELECT * FROM scores")
+    assert len(sc) == len(scored) and all(r["judge_llm"] == "stub" and r["eval_type"] == "all" for r in sc)
+    assert all(r["db_reward"] in (0.0, 1.0) for r in sc)
+    assert score_runs.score(main.settings.DATABASE_URL, judge_llm="stub") == []  # đã chấm thì bỏ qua
     z = zipfile.ZipFile(io.BytesIO(client.get("/admin/export", headers=A).content))
     names = z.namelist()
     assert "run_config.jsonl" in names and sum(n.startswith("runs/") for n in names) >= 3
@@ -125,6 +149,11 @@ def test_full_flow_and_export(client):
     assert parts and "region" in parts[0] and "pid" in parts[0]  # khảo sát được trải thành cột
     sess = list(_csv.DictReader(io.StringIO(z.read("sessions.csv").decode("utf-8-sig"))))
     assert {"typing_condition", "agent_cost", "prompt_tokens", "config_hash", "end_reason"} <= set(sess[0])
+    for name, cols in EXPORT_COLUMNS.items():  # hợp đồng dữ liệu: docs/data_contract.md
+        header = next(_csv.reader(io.StringIO(z.read(f"{name}.csv").decode("utf-8-sig"))))
+        assert header == cols, (name, header)
+    assert z.read("SCHEMA_VERSION").decode().strip() == "1.0"
+    assert list(main.SURVEY_FIELDS) == EXPORT_COLUMNS["participants"][4:]  # đổi khảo sát = đổi hợp đồng
     cfg = json.loads(z.read("run_config.jsonl").decode().splitlines()[0])
     c = json.loads(cfg["config_json"])
     assert c["lang_id"] == "vi" and c["agent_llm"] == "gpt-4o-mini" and c["max_steps"] == 200
@@ -154,8 +183,12 @@ def test_withdraw_deletes_data(client):
     _onboard(client, code)
     sid = _do_task(client)
     assert main.db.one("SELECT 1 x FROM runs WHERE session_id=?", (sid,))
+    import score_runs
+    score_runs.score(main.settings.DATABASE_URL, eval_type="env")
+    assert main.db.one("SELECT 1 x FROM scores WHERE session_id=?", (sid,))
     client.post("/withdraw")
     assert not main.db.one("SELECT 1 x FROM runs WHERE session_id=?", (sid,))
+    assert not main.db.one("SELECT 1 x FROM scores WHERE session_id=?", (sid,))  # rút lui xóa cả điểm
     assert main.db.one("SELECT COUNT(*) c FROM sessions WHERE participant=?", (code,))["c"] == 0
     assert main.db.one("SELECT survey_json FROM participants WHERE code=?", (code,))["survey_json"] is None
 
@@ -169,6 +202,26 @@ def test_assignment_balanced():
         assert Counter(t["typing_condition"] for t in p) == {"co_dau": 2, "khong_dau": 2}
     per_cell = Counter((t["task_id"], t["typing_condition"]) for p in plan for t in p)
     assert all(v >= 6 for v in per_cell.values()), per_cell
+
+
+def test_assignment_counterbalanced_real_plan():
+    """Với task_plan thật (20 task, 4 task/người): mỗi task gặp CẢ HAI kiểu gõ, chênh lệch <= 1 sau mỗi bội
+    số 10 người, và kiểu gõ cân bằng theo vị trí làm (không confound kiểu gõ x task / x thứ tự)."""
+    tasks = json.loads((APP / "task_plan.json").read_text(encoding="utf-8"))["tasks"]
+    assert len(tasks) % 2 == 0
+    for n_people in (10, 20, 40, 80):
+        plan = [assign(i, tasks, 4, "assigned") for i in range(n_people)]
+        for p in plan:
+            assert Counter(t["typing_condition"] for t in p) == {"co_dau": 2, "khong_dau": 2}
+            assert len({(t["domain"], t["task_id"]) for t in p}) == 4
+        cell = Counter(((t["domain"], t["task_id"]), t["typing_condition"]) for p in plan for t in p)
+        for t in tasks:
+            key = (t["domain"], t["task_id"])
+            a, b = cell[(key, "co_dau")], cell[(key, "khong_dau")]
+            assert a >= 1 and b >= 1 and abs(a - b) <= 1, (key, a, b, n_people)
+        pos = Counter((j, t["typing_condition"]) for p in plan for j, t in enumerate(p))
+        for j in range(4):
+            assert pos[(j, "co_dau")] == pos[(j, "khong_dau")], (j, pos)  # ABBA/BAAB: cân bằng đúng
 
 
 def test_textstats():

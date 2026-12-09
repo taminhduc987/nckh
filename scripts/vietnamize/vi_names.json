@@ -1,0 +1,237 @@
+{
+ "_note": "Bảng ánh xạ Việt hóa. Tên/địa chỉ là HƯ CẤU. Tên địa giới dùng cách gọi quen thuộc (trước sắp xếp hành chính 2025), chỉ để tạo ngữ cảnh Việt, không phải địa chỉ thật. Sửa bảng này = đổi dữ liệu thí nghiệm (phải chạy lại verify_gold + test).",
+ "first_female_en": [
+  "Amelia",
+  "Anya",
+  "Ava",
+  "Emma",
+  "Evelyn",
+  "Fatima",
+  "Harper",
+  "Isabella",
+  "Lei",
+  "Mei",
+  "Mia",
+  "Olivia",
+  "Sofia",
+  "Sophia",
+  "Yara"
+ ],
+ "first_male_en": [
+  "Aarav",
+  "Chen",
+  "Daiki",
+  "Ethan",
+  "Ivan",
+  "James",
+  "Juan",
+  "Liam",
+  "Lucas",
+  "Mason",
+  "Mohamed",
+  "Noah",
+  "Omar",
+  "Raj",
+  "Yusuf",
+  "Kevin"
+ ],
+ "given_female_vi": [
+  "Thị Lan",
+  "Thu Hà",
+  "Ngọc Anh",
+  "Minh Thư",
+  "Thanh Hương",
+  "Phương Linh",
+  "Bảo Ngọc",
+  "Thùy Dung",
+  "Hải Yến",
+  "Mai Anh",
+  "Khánh Linh",
+  "Thu Trang",
+  "Hồng Nhung",
+  "Diệu Linh",
+  "Quỳnh Chi"
+ ],
+ "given_male_vi": [
+  "Văn Hùng",
+  "Minh Tuấn",
+  "Quốc Bảo",
+  "Đức Anh",
+  "Hoàng Nam",
+  "Thanh Tùng",
+  "Văn Long",
+  "Gia Huy",
+  "Minh Khoa",
+  "Hữu Phước",
+  "Quang Vinh",
+  "Đình Trọng",
+  "Tiến Dũng",
+  "Công Danh",
+  "Trung Kiên",
+  "Hải Đăng"
+ ],
+ "surname_fixed": {
+  "Nguyen": "Nguyễn"
+ },
+ "surname_vi": [
+  "Trần",
+  "Lê",
+  "Phạm",
+  "Hoàng",
+  "Huỳnh",
+  "Phan",
+  "Vũ",
+  "Võ",
+  "Đặng",
+  "Bùi",
+  "Đỗ",
+  "Hồ",
+  "Ngô",
+  "Dương",
+  "Lý",
+  "Đinh",
+  "Trương",
+  "Đoàn",
+  "Lâm",
+  "Mai",
+  "Tô",
+  "Trịnh",
+  "Hà",
+  "Cao",
+  "Lưu",
+  "Tạ",
+  "Châu",
+  "Quách",
+  "Thái",
+  "Kiều",
+  "Mạc",
+  "Vương"
+ ],
+ "city_state": {
+  "Austin|TX": [
+   "Quận 1",
+   "TP. Hồ Chí Minh"
+  ],
+  "Dallas|TX": [
+   "Quận 3",
+   "TP. Hồ Chí Minh"
+  ],
+  "Fort Worth|TX": [
+   "Quận 7",
+   "TP. Hồ Chí Minh"
+  ],
+  "Houston|TX": [
+   "Quận Bình Thạnh",
+   "TP. Hồ Chí Minh"
+  ],
+  "San Antonio|TX": [
+   "Quận Tân Bình",
+   "TP. Hồ Chí Minh"
+  ],
+  "Los Angeles|CA": [
+   "Quận Ba Đình",
+   "Hà Nội"
+  ],
+  "San Diego|CA": [
+   "Quận Cầu Giấy",
+   "Hà Nội"
+  ],
+  "San Francisco|CA": [
+   "Quận Đống Đa",
+   "Hà Nội"
+  ],
+  "San Jose|CA": [
+   "Quận Hai Bà Trưng",
+   "Hà Nội"
+  ],
+  "Chicago|IL": [
+   "Quận Hải Châu",
+   "Đà Nẵng"
+  ],
+  "Springfield|IL": [
+   "Quận Sơn Trà",
+   "Đà Nẵng"
+  ],
+  "New York|NY": [
+   "Quận Lê Chân",
+   "Hải Phòng"
+  ],
+  "Washington|DC": [
+   "Quận Ninh Kiều",
+   "Cần Thơ"
+  ],
+  "Charlotte|NC": [
+   "TP. Biên Hòa",
+   "Đồng Nai"
+  ],
+  "Columbus|OH": [
+   "TP. Thanh Hóa",
+   "Thanh Hóa"
+  ],
+  "Denver|CO": [
+   "TP. Nha Trang",
+   "Khánh Hòa"
+  ],
+  "Indianapolis|IN": [
+   "TP. Vinh",
+   "Nghệ An"
+  ],
+  "Jacksonville|FL": [
+   "TP. Hạ Long",
+   "Quảng Ninh"
+  ],
+  "Philadelphia|PA": [
+   "TP. Huế",
+   "Thừa Thiên Huế"
+  ],
+  "Phoenix|AZ": [
+   "TP. Long Xuyên",
+   "An Giang"
+  ],
+  "Seattle|WA": [
+   "TP. Đà Lạt",
+   "Lâm Đồng"
+  ]
+ },
+ "streets_vi": [
+  "Lê Lợi",
+  "Nguyễn Huệ",
+  "Trần Hưng Đạo",
+  "Lý Thường Kiệt",
+  "Nguyễn Trãi",
+  "Lê Duẩn",
+  "Điện Biên Phủ",
+  "Hoàng Diệu",
+  "Phan Đình Phùng",
+  "Võ Văn Tần",
+  "Pasteur",
+  "Nguyễn Du",
+  "Bà Triệu",
+  "Quang Trung",
+  "Lê Thánh Tôn",
+  "Hùng Vương",
+  "Cách Mạng Tháng Tám",
+  "Nguyễn Thị Minh Khai",
+  "Đinh Tiên Hoàng",
+  "Trần Phú",
+  "Lạc Long Quân",
+  "Phạm Ngũ Lão",
+  "Tôn Đức Thắng",
+  "Nam Kỳ Khởi Nghĩa"
+ ],
+ "street_aliases": {
+  "Elm St": "Elm Street",
+  "Highway": "Đại lộ Thăng Long"
+ },
+ "suite_vi": "Phòng",
+ "country_vi": "Việt Nam",
+ "short_names_safe_standalone": [
+  "Raj",
+  "Ava",
+  "Mia",
+  "Mei",
+  "Lei",
+  "Ito",
+  "Lee"
+ ]
+}
