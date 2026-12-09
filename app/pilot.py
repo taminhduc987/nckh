@@ -8,6 +8,11 @@ nghiên cứu (user là LLM, không theo điều kiện kiểu gõ). Dữ liệu
     cd <SEATauBench> && NCKH_DEMO=0 NCKH_AGENT_LLM=gpt-4.1-mini NCKH_DATA_DIR=/tmp/nckh_pilot \\
         OPENAI_API_KEY=... python <repo>/app/pilot.py --sessions 2 --user-llm gpt-4.1-mini [--yes]
 
+Pilot MIỄN PHÍ (OpenRouter free tier, cần OPENROUTER_API_KEY; free tier giới hạn số request/ngày):
+    NCKH_DEMO=0 NCKH_AGENT_LLM=openrouter/qwen/qwen3-235b-a22b-2507:free NCKH_DATA_DIR=/tmp/nckh_pilot \
+        OPENROUTER_API_KEY=... python <repo>/app/pilot.py --sessions 2 \
+        --user-llm openrouter/qwen/qwen3-235b-a22b-2507:free --yes
+
 Không có --yes: chỉ in ƯỚC TÍNH chi phí rồi dừng (không gọi API).
 Ghi log tái lập (model ID, ngày, temperature, seed, commit SEATauBench + app, chi phí, token) vào
 NCKH_DATA_DIR/pilot_<thời điểm>.json.

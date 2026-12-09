@@ -56,8 +56,11 @@ services:
     envVars:
       - key: NCKH_DEMO
         value: "0"
+      # Pilot MIỄN PHÍ (Đức chốt 2026-12-09): Qwen3-235B-A22B bản free trên OpenRouter (mốc của SEATauBench).
+      # Cần OPENROUTER_API_KEY (tạo tại openrouter.ai/keys, nhập trên dashboard). Free tier bị giới hạn số request/ngày.
+      # Nếu model free bị gỡ: đổi sang model ":free" khác có hỗ trợ tool calling rồi push.
       - key: NCKH_AGENT_LLM
-        value: gpt-4.1-mini            # CHƯA CHỐT (Đức chọn); đổi ở đây rồi push
+        value: openrouter/qwen/qwen3-235b-a22b-2507:free
       - key: NCKH_AGENT_LLM_ARGS
         value: '{"temperature": 0.0}'
       - key: NCKH_SEED
@@ -67,7 +70,7 @@ services:
       - key: NCKH_TASKS_PER_PARTICIPANT
         value: "4"
       - key: NCKH_BUDGET_USD
-        value: "2"                      # pilot: trần 2 USD toàn dịch vụ
+        value: "2"                      # trần chi phí (model free -> chi phí ghi nhận ~0)
       - key: NCKH_MAX_ACTIVE
         value: "2"
       - key: NCKH_CONSENT_VERSION
