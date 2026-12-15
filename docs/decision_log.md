@@ -1,0 +1,39 @@
+# Nhật ký quyết định (decision log)
+
+Nơi lưu chung mọi quyết định của nhóm NCKH. Mỗi dòng `QUYẾT ĐỊNH: ...` chốt trong chat với AI, trong ghi chú trên Bảng việc hay trong buổi họp đều được chép vào đây, kèm ngày và người quyết.
+
+**Cách ghi**
+- Thêm dòng mới **lên đầu** bảng "Đã chốt" (mới nhất ở trên).
+- Mỗi dòng ghi: ngày (giờ Việt Nam), quyết định, người quyết, căn cứ hoặc link (PR, doc, ghi chú việc).
+- Muốn đổi một quyết định cũ thì **không sửa dòng cũ**. Thêm dòng mới ghi "Thay quyết định ngày ...".
+- Sửa qua branch + PR như mọi file khác. Không ghi API key, mật khẩu hay thông tin người tham gia.
+
+Bảng "Đề xuất, chưa chốt" giữ những thứ đang dùng tạm, để không ai nhầm là đã quyết.
+
+## Đã chốt
+
+| Ngày | Quyết định | Người quyết | Căn cứ |
+| --- | --- | --- | --- |
+| 2026-12-15 | Đề cương nghiên cứu được viết thành Claude Doc để nhóm bình luận, nộp GVHD và làm nền cho pre-registration. Decision log chuyển vào repo (file này). | Đức | Bảng việc, tab Tài liệu |
+| 2026-12-15 | Brief giao việc cho thành viên khác Đức viết theo kiểu "AI nào cũng dùng được". Khối Bối cảnh đề tài được ghép tự động vào brief, không giả định Claude Project, skill hay memory. | Đức | Bảng việc, tab Hướng dẫn |
+| 2026-12-13 | Bảng việc: chỉ Đức sửa nội dung việc và thông tin thành viên. Người chỉnh sửa (Editor) chỉ cập nhật tiến độ: trạng thái, tiêu chí, ghi chú. | Đức | Nền tảng không cho Người bình luận ghi dữ liệu |
+| 2026-12-09 | Pilot chạy bằng model miễn phí trước, không tốn tiền, không người thật. | Đức | Pilot 09/12: đường ống chạy end-to-end nhưng model free quá chậm (8–120 giây mỗi lượt) |
+| 2026-12-09 | Merge PR #3: chấm offline bằng evaluator gốc, judge cấu hình được, Việt hóa dạng overlay, data contract, sửa confound gán task × kiểu gõ. | Đức | [PR #3](https://github.com/taminhduc987/nckh/pull/3) |
+| 2026-12-09 | Merge PR #5 (thử lại khi LLM trả 429/5xx, export schema 1.1) và PR #6 (agent staging dùng model free Nemotron). | Đức | [PR #5](https://github.com/taminhduc987/nckh/pull/5), [PR #6](https://github.com/taminhduc987/nckh/pull/6) |
+| 2026-12-08 | Merge PR #1: web thu dữ liệu dùng Postgres, admin, consent qua cấu hình, trần chi phí. | Đức | [PR #1](https://github.com/taminhduc987/nckh/pull/1) |
+| 2026-12-08 | Chấm điểm offline bằng `score_runs.py`, web để `SCORE_ONLINE=0`. Simulator và người thật phải chấm cùng judge và cùng dữ liệu task (`TAU2_DATA_DIR`). | Đức | CLAUDE.md mục 6 |
+| 2026-12-08 | Nền tảng: SEATauBench commit `312f3e6`, Python 3.12, `tau2 run --lang-id vi`, retail + airline. Mốc simulator bắt buộc: Qwen3-235B-A22B. | Nhóm | Hướng dẫn đề tài |
+| 2026-12-08 | Phân công thư mục repo: `app/`, `viet_gym/`, `scripts/vietnamize/` Đức; `analysis/` Cường; `sim/` Hưng; `docs/ethics/` Quỳnh. Làm qua branch + PR, không push thẳng `main`. | Đức | CLAUDE.md mục 2b |
+
+## Đề xuất, chưa chốt
+
+| Từ ngày | Đề xuất | Chờ ai | Ghi chú |
+| --- | --- | --- | --- |
+| 2026-12-15 | RQ2–RQ5 và giả thuyết confirmatory H1–H3 như trong đề cương | Nhóm, GVHD | RQ1 và RQ6 đã chốt |
+| 2026-12-15 | Chọn LLM judge thay `gpt-4.1-mini` | Đức | Theo bản tin 15/12, API OpenAI của model này ngừng ngày 14/01/2027 |
+| 2026-12-09 | Agent model trả phí cho pilot và thu thật | Đức | Quyết định này chi phối ngân sách thù lao (xem đề cương, mục Ngân sách) |
+| 2026-12-08 | Danh sách 20 task (12 retail, 8 airline) + task luyện tập retail/73, gồm 5 task kiểu "agent phải từ chối" | Đức | `app/task_plan.json` |
+| 2026-12-08 | Gán kiểu gõ trong-chủ-thể (`NCKH_TYPING_MODE=assigned`), kiểu gõ gắn với task | Đức | `app/assignment.py` |
+| 2026-12-08 | Cách tra cứu tên khi người dùng gõ không dấu (giữ nguyên / tra bỏ dấu / tên DB không dấu) | Đức | Công cụ tra cứu hiện so khớp có dấu |
+| 2026-12-08 | Bật Việt hóa tên và địa chỉ (overlay `TAU2_DATA_DIR`) trên web | Đức | Script đã có, chưa bật |
+| 2026-12-08 | Host thu thật: Render gói starter + Neon (Singapore) | Đức | Render free ngủ sau 15 phút, không dùng thu thật |
