@@ -34,8 +34,8 @@ Nhiệm vụ: so sánh 3–4 agent model trả phí cho pilot SEATauBench tiến
 
 | Đầu ra cần có | Lưu ở đâu (đề xuất) |
 | --- | --- |
-| Bảng so sánh agent model, có nguồn giá và ngày tra | `docs/decisions/qd1_agent_model.md` |
-| Dòng QUYẾT ĐỊNH: agent model + temperature | `docs/decision_log.md` |
+| Bảng so sánh agent model, có nguồn giá và ngày tra | `docs/decisions/qd1_agent_model.md (PR #8)` |
+| Dòng QUYẾT ĐỊNH: agent model + temperature + judge | `docs/decision_log.md (PR #8)` |
 
 ## Tiêu chí nghiệm thu
 

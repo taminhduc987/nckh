@@ -14,7 +14,7 @@ Bảng "Đề xuất, chưa chốt" giữ những thứ đang dùng tạm, để
 
 | Ngày | Quyết định | Người quyết | Căn cứ |
 | --- | --- | --- | --- |
-| 2026-12-16 | Xin vốn sớm, chi tiền muộn: thêm hạng mục Nguồn vốn (nv1–nv5). Mọi khoản chi thật (host trả phí, API đầy đủ, thù lao) chỉ sau cổng vốn nv5 (hạn chót khoảng 22/02/2027, có bao nhiêu vốn chạy kịch bản tương ứng). Ngoại lệ duy nhất: pilot nhỏ pl2, Đức tự bỏ tối đa khoảng $5. Nguồn vốn bên ngoài (credit API, tài trợ) do Đức phụ trách. | Đức | Bảng việc, tab Lộ trình; [docs/tasks/nv5.md](tasks/nv5.md) |
+| 2026-12-16 | Xin vốn sớm, chi tiền muộn: thêm hạng mục Nguồn vốn (nv1–nv5). Mọi khoản chi thật (host trả phí, API đầy đủ, thù lao) chỉ sau cổng vốn nv5 (hạn chót khoảng 22/02/2027, có bao nhiêu vốn chạy kịch bản tương ứng). Ngoại lệ trước cổng: cổng pilot pl0 (sim, trần 3 USD) và pilot nhỏ pl2 (Đức tự bỏ tối đa khoảng 5 USD). Nguồn vốn bên ngoài (credit API, tài trợ) do Đức phụ trách. | Đức | Bảng việc, tab Lộ trình; [docs/tasks/nv5.md](tasks/nv5.md) |
 | 2026-12-15 | Đề cương nghiên cứu được viết thành Claude Doc để nhóm bình luận, nộp GVHD và làm nền cho pre-registration. Decision log chuyển vào repo (file này). | Đức | Bảng việc, tab Tài liệu |
 | 2026-12-15 | Brief giao việc cho thành viên khác Đức viết theo kiểu "AI nào cũng dùng được". Khối Bối cảnh đề tài được ghép tự động vào brief, không giả định Claude Project, skill hay memory. | Đức | Bảng việc, tab Hướng dẫn |
 | 2026-12-13 | Bảng việc: chỉ Đức sửa nội dung việc và thông tin thành viên. Người chỉnh sửa (Editor) chỉ cập nhật tiến độ: trạng thái, tiêu chí, ghi chú. | Đức | Nền tảng không cho Người bình luận ghi dữ liệu |

@@ -34,6 +34,7 @@ AI không đọc được repo (AI chat thường) thì dùng nút "Chép brief 
 | [SIM2](sim2.md) | Chạy RQ1: 4–5 họ model đóng vai user | Hưng | Simulated users |
 | [SIM3](sim3.md) | Improved simulator cho RQ6 | Hưng | Simulated users |
 | [SIM4](sim4.md) | Hoàn thiện và merge PR #2 pipeline analysis | Cường | Simulated users |
+| [PL0](pl0.md) | Cổng pilot agent: Haiku 5.5 vs GPT-6 Luna (sim, không người thật) | Đức | Pilot |
 | [PL1](pl1.md) | Pilot đường ống qua staging bằng model free | Đức | Pilot |
 | [PL2](pl2.md) | Pilot người thật nhỏ (3–5 người) | Quỳnh | Pilot |
 | [PL3](pl3.md) | Chạy pipeline phân tích trên dữ liệu pilot | Cường | Pilot |
