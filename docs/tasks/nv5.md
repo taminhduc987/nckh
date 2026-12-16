@@ -20,7 +20,7 @@ Mở khóa mọi khoản chi thật (host trả phí, API đầy đủ, thù lao
 
 ## Đầu vào
 
-Kết quả nv2, nv3, nv4; bảng 3 kịch bản nv1; agent model + judge đã chốt (qd1). Hạn chót cổng vốn dự kiến khoảng 22/02/2027: có bao nhiêu thì chạy kịch bản tương ứng.
+Kết quả nv2, nv3, nv4; bảng 3 kịch bản nv1; agent model + judge đã chốt (qd1). Hạn chót cổng vốn dự kiến khoảng 05/02/2027 (theo lịch dự kiến; trùng thời gian chờ kết quả đợt xét tháng 12 của OpenAI): có bao nhiêu thì chạy kịch bản tương ứng.
 
 ## Nhiệm vụ (brief)
 
