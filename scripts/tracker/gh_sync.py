@@ -33,6 +33,9 @@ RULES = [
     ("sim/", "Code & hệ thống", "hung"),
 ]
 # loại file đáng liệt kê (tài liệu, kết quả); bỏ code và file tạm
+TITLES = {"docs/CONTEXT.md": "Bối cảnh đề tài cho AI (docs/CONTEXT.md)",
+          "docs/tasks/README.md": "Brief 32 nhiệm vụ cho AI (docs/tasks/)"}
+CATS = {"docs/CONTEXT.md": "Đề cương & quyết định", "docs/tasks/README.md": "Đề cương & quyết định"}
 KEEP_EXT = (".md", ".pdf", ".tex", ".csv", ".json", ".png", ".svg", ".html", ".ipynb", ".txt", ".xlsx")
 SKIP_PARTS = ("/tests/", "/__pycache__/", "/node_modules/", "/.")
 CODE_DIRS_ONLY_MD = ("analysis/", "sim/")  # trong thư mục code: chỉ lấy README/.md, trừ thư mục kết quả
@@ -51,6 +54,9 @@ def rule_for(p):
 
 
 def wanted(p):
+    # brief nhiệm vụ sinh tự động: chỉ liệt kê README (danh sách), không liệt kê 32 file con
+    if p.startswith("docs/tasks/") and p != "docs/tasks/README.md":
+        return False
     if any(s in "/" + p for s in SKIP_PARTS) or not p.lower().endswith(KEEP_EXT):
         return False
     r = rule_for(p)
@@ -100,7 +106,7 @@ def main():
         cur = docs.get(doc_id)
         if cur:
             old = cur["data"]
-            keep = {k: v for k, v in data.items() if old.get(k) != v}
+            keep = {k: v for k, v in data.items() if old.get(k) != v and k not in ("updatedAt", "updatedBy")}
             if not keep:
                 return
             ops.append({"op": "update", "path": f"docs/{doc_id}", "ifVersion": cur["version"], "data": keep})
@@ -131,7 +137,8 @@ def main():
         sha, day = last_commit(p)
         did = "gh-file-" + slug(p)
         seen.add(did)
-        put(did, {"cat": cat, "title": p.rsplit("/", 1)[-1], "status": "co", "owner": owner,
+        title = TITLES.get(p, p.rsplit("/", 1)[-1])
+        put(did, {"cat": CATS.get(p, cat), "title": title, "status": "co", "owner": owner,
                   "url": f"{WEB}/blob/main/{p}", "where": f"Repo nckh, {p}",
                   "note": f"Tự động từ GitHub. Commit cuối {sha} ngày {day}." if sha else "Tự động từ GitHub.",
                   "tasks": docs.get(did, {}).get("data", {}).get("tasks", []), "order": 1000 + i,
