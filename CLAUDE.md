@@ -31,6 +31,7 @@ File này là tài liệu bối cảnh chung: AI nào cũng đọc được (Cla
 - `analysis/`: phân tích thống kê (Cường). Đọc export theo `docs/data_contract.md`; **giữ ổn định schema export** (test khóa cột).
 - `sim/`: chạy simulated users (Hưng).
 - `docs/ethics/`: consent, IRB, quy định dữ liệu (Quỳnh).
+- **Ranh giới sim/ và analysis/ (QD5, 16/12/2026, chi tiết `docs/decisions/qd5_sim_analysis_boundary.md`):** `sim/` sở hữu mọi thứ *tạo ra* dữ liệu mô phỏng (hướng dẫn user simulator `sim/guidelines/`, cách cắm vào `tau2 run --lang-id vi`, schema đầu ra `sim-interface-v1`, cấu hình giá model). `analysis/` chỉ *đọc file* theo schema (không import `sim`) và làm thống kê. Không có `analysis/run_sim.py` hay `analysis/prompts/`.
 - Làm việc qua branch + PR, không push thẳng `main` (push `main` = Render deploy).
 
 ## 3. Cấu trúc repo
