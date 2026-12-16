@@ -14,6 +14,7 @@ Bảng "Đề xuất, chưa chốt" giữ những thứ đang dùng tạm, để
 
 | Ngày | Quyết định | Người quyết | Căn cứ |
 | --- | --- | --- | --- |
+| 2026-12-16 | **QD2 – Đức duyệt phương án giữ nguyên danh sách 20 task** (seed 300; 12 Retail/8 Airline) và practice Retail/73; chấp thuận giữ cả 5 task có `passive_db_pass=true`, không thay task ở thời điểm này. Khi báo cáo, tách riêng kết quả DB/ENV và dùng reward tổng (`eval_type=all`) làm kết quả chính; thực hiện no-op/empty-run evaluation bằng judge hợp lệ (không dùng stub) hoặc review thủ công độc lập trước pre-registration. Nếu task nào đạt full reward 1.0 khi agent không làm gì, xem xét thay riêng task đó bằng task cùng domain/cùng difficulty tier, đồng thời kiểm tra gold reward và no-op full reward của task thay thế. | Đức | [PR #13](https://github.com/taminhduc987/nckh/pull/13) đã merge; `docs/decisions/qd2_task_plan.md` |
 | 2026-12-16 | User simulator mốc RQ1 = `Qwen3-235B-A22B-Instruct-2507` (checkpoint SEATauBench dùng, KHÔNG phải bản gốc Qwen3-235B-A22B), FP8, gọi qua DeepInfra tầng chuẩn, chốt cứng provider, temperature 0.0, top_p 1.0. Dự phòng theo thứ tự Parasail → Amazon Bedrock → tự host vLLM (chỉ khi không còn API, sau cổng vốn). Phần Qwen của RQ1 tách thành việc sim2q, chạy sớm ngay sau pl0, trần 2 USD: **ngoại lệ thứ ba trước cổng vốn nv5**. | Đức | [PR #12](https://github.com/taminhduc987/nckh/pull/12), `docs/decisions/user_sim_qwen_route.md` |
 | 2026-12-16 | Cổng pilot pl0 giữ 2 nhánh (Haiku 5.5 vs GPT-6 Luna), không thêm GPT-5.4 mini, trong trần 3 USD. Lý do: `gpt-5.4-nano` tắt 01/04/2027 nên GPT-5.4 mini rủi ro bị tắt cao hơn (điểm 81 → 76). Bảng so sánh chi tiết và kiểm lại nguồn chính thức: `docs/decisions/qd1_agent_model.md` §7. | Đức | [PR #11](https://github.com/taminhduc987/nckh/pull/11) |
 | 2026-12-16 | Agent = `claude-haiku-5-5` (không gửi temperature, tắt thinking); dự phòng `gpt-6-luna` (reasoning_effort=none), cuối cùng `gpt-5.4-mini`. Judge = `gpt-6-luna`, luôn khác họ với agent, chấm sim + real một lần cùng judge. Model cuối chốt sau cổng pilot sim tiếng Việt (không người thật, dưới 3 USD). Cấu hình đóng băng giống hệt giữa sim và real. | Đức | [PR #8](https://github.com/taminhduc987/nckh/pull/8), `docs/decisions/qd1_agent_model.md` |
@@ -33,7 +34,6 @@ Bảng "Đề xuất, chưa chốt" giữ những thứ đang dùng tạm, để
 
 | Từ ngày | Đề xuất | Chờ ai | Ghi chú |
 | --- | --- | --- | --- |
-| 2026-12-16 | QD2: đề xuất giữ nguyên 20 task seed 300 (12 retail/8 airline) + practice retail/73; giữ 5 task passive DB nhưng báo cáo riêng, dùng reward tổng và sensitivity analysis; chỉ thay nếu xác nhận no-op đạt reward tổng bằng judge hợp lệ. **Chờ Đức duyệt, chưa phải quyết định đã chốt.** | Đức (chờ duyệt) | `docs/decisions/qd2_task_plan.md` trên branch `qd2-review-task-plan` |
 | 2026-12-15 | RQ2–RQ5 và giả thuyết confirmatory H1–H3 như trong đề cương | Nhóm, GVHD | RQ1 và RQ6 đã chốt |
 | 2026-12-08 | Danh sách 20 task (12 retail, 8 airline) + task luyện tập retail/73, gồm 5 task kiểu "agent phải từ chối" | Đức | `app/task_plan.json` |
 | 2026-12-08 | Gán kiểu gõ trong-chủ-thể (`NCKH_TYPING_MODE=assigned`), kiểu gõ gắn với task | Đức | `app/assignment.py` |
