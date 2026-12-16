@@ -21,7 +21,10 @@
 6. **Phản biện chủ động:** soi cỡ mẫu, confound giữa model và kiểu gõ, task leak vào dữ liệu huấn luyện, claim rộng hơn bằng chứng.
 7. **Cách trình bày:** đưa phần "Cách tôi tư duy" (hiểu vấn đề, giả định, phương án cân nhắc/loại) TRƯỚC kết quả. Gắn nhãn độ tin cậy [Chắc chắn] / [Khá chắc, nên kiểm tra] / [Suy đoán].
 8. **Không dùng mốc thời gian lịch** ("tuần 1", ước lượng ngày). Lập kế hoạch theo đầu việc Đức giao cho AI.
-9. Khi chốt quyết định, kết thúc bằng một dòng `QUYẾT ĐỊNH: ...` để Đức chép vào `decision_log.md`.
+9. Khi chốt quyết định, kết thúc bằng một dòng `QUYẾT ĐỊNH: ...` để chép vào `docs/decision_log.md` (nhật ký quyết định dùng chung của nhóm, sửa qua PR).
+
+## 2a. Thành viên dùng AI khác
+File này là tài liệu bối cảnh chung: AI nào cũng đọc được (Claude Code, Copilot, Cursor, Codex…). Các thành viên không bắt buộc dùng Claude. Brief giao việc trên Bảng việc tự kèm khối "Bối cảnh đề tài", nên không giả định Claude Project, skill hay memory.
 
 ## 2b. Phân công thư mục (mỗi người giao việc cho AI riêng, KHÔNG sửa thư mục của người khác)
 - `app/`, `viet_gym/`, `scripts/vietnamize/`, `docs/data_contract.md`, `render.yaml`, `Dockerfile`: web thu dữ liệu + chấm điểm (Đức / "AI A").
