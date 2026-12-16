@@ -51,6 +51,24 @@ def power(n, odds_ratio, rng):
     return hit / REPS
 
 
+def power_between(n, odds_ratio, rng):
+    """Giữa-chủ-thể: n người chia đôi, mỗi người 4 task cùng MỘT kiểu gõ; t hai mẫu độc lập trên tỉ lệ thành công mỗi người."""
+    delta, base, hit, h = math.log(odds_ratio), math.log(P_BASE / (1 - P_BASE)), 0, n // 2
+    for _ in range(REPS):
+        v = [rng.gauss(0, SD_TASK) for _ in TASKS]
+        g = ([], [])
+        for i in range(n):
+            c, u = i % 2, rng.gauss(0, SD_PERSON)
+            ts = rng.sample(range(len(TASKS)), 4)
+            g[c].append(sum(rng.random() < sig(base + u + v[t] + delta * c) for t in ts) / 4)
+        m0, m1 = sum(g[0]) / h, sum(g[1]) / h
+        v0 = sum((x - m0) ** 2 for x in g[0]) / (h - 1)
+        v1 = sum((x - m1) ** 2 for x in g[1]) / (h - 1)
+        se = math.sqrt((v0 + v1) / h)
+        hit += se > 0 and abs((m1 - m0) / se) > (2.0 if h > 30 else 2.02)
+    return hit / REPS
+
+
 if __name__ == "__main__":
     rng = random.Random(SEED)
     print("n | người không 2/2 | task thấy cả 2 điều kiện | lệch tối đa của 1 task")
@@ -59,3 +77,6 @@ if __name__ == "__main__":
     print("\nPower (alpha 0.05 hai phía, chưa hiệu chỉnh Holm) theo số người và odds ratio:")
     for n in (40, 60, 80, 98):
         print(n, {orr: round(power(n, orr, rng), 2) for orr in (1.5, 2.0, 2.5)})
+    print("\nPower GIỮA-chủ-thể (cùng giả định, mỗi người một kiểu gõ):")
+    for n in (40, 80, 98):
+        print(n, {orr: round(power_between(n, orr, rng), 2) for orr in (1.5, 2.0, 2.5)})

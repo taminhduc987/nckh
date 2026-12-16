@@ -21,6 +21,20 @@ Ngày: 2026-12-16. Người soạn: Claude (theo yêu cầu của Đức). Trạ
 Giả định (đều là tôi đặt, **chưa có dữ liệu**): xác suất thành công nền 0,6; độ lệch chuẩn giữa người 0,8 và giữa task 1,0 (thang logit). Nếu pilot cho phương sai khác, phải chạy lại script. [Suy đoán về tham số, Chắc chắn về cách tính]
 - **Phản biện:** within-subject có rủi ro *carry-over* (làm xong task có dấu rồi người ta nhớ cách làm) và người nhận ra mục đích. Giảm bằng ABBA/BAAB, task khác nhau, và đưa vị trí + điều kiện trước vào mô hình. Thêm nữa: ép gõ không dấu có thể không phản ánh người vốn quen gõ có dấu; đây là hạn chế phải ghi trong Limitations, và `habit` trong khảo sát dùng làm moderator.
 
+## Bảng trade-off: trong-chủ-thể (within) so với giữa-chủ-thể (between)
+Power mô phỏng bằng `scripts/design/qd3_balance_power.py` (seed 300, 1.500 lần lặp, cùng giả định ở trên, chưa Holm). OR 2,0 ở N = 98: within 0,76, between 0,63; OR 2,5: 0,94 so với 0,83. [Chắc chắn về cách tính, Suy đoán về tham số]
+
+| Tiêu chí | Within (`assigned`, ABBA/BAAB) | Between (mỗi người một kiểu) |
+|---|---|---|
+| Power N=98, OR 2,0 / 2,5 | 0,76 / 0,94 | 0,63 / 0,83 |
+| Power N=80, OR 2,0 / 2,5 | 0,70 / 0,87 | 0,54 / 0,74 |
+| Confound với đặc điểm người | Thấp (mỗi người là đối chứng của chính mình) | Cao hơn, chỉ ngẫu nhiên hóa mới cân bằng |
+| Carry-over, người đoán ra mục đích | Có; giảm bằng ABBA/BAAB, task khác nhau | Không |
+| Ép gõ không dấu với người quen gõ có dấu | Mọi người đều bị ép một nửa số phiên | Chỉ nhóm không dấu bị ép |
+| Thời gian mỗi người, chi phí thù lao | Như nhau (4 task) | Như nhau |
+| Phân tích | GLMM chéo (người, task ngẫu nhiên) | GLMM, hiệu ứng giữa người |
+| Kết luận | **Chọn** | Loại làm thiết kế chính |
+
 ## Thiết kế chốt
 1. Giữ `NCKH_TYPING_MODE=assigned` (ABBA/BAAB, gán theo task) làm thiết kế **confirmatory**.
 2. Kiểu gõ tự nhiên chỉ là **exploratory**: so sánh `habit` (khảo sát) với kiểu gõ được gán.
