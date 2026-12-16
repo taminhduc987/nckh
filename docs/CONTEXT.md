@@ -28,3 +28,4 @@ Quy tắc bắt buộc:
 4. Không bịa paper, số liệu, API. Trích paper ghi đủ tác giả, venue, năm, link; không chắc thì nói không chắc.
 5. Tách phân tích confirmatory (đăng ký trước) với exploratory; báo effect size, hiệu chỉnh so sánh nhiều lần.
 6. Làm qua branch + pull request, không push thẳng main. Paper viết tiếng Anh, khuôn ACL, có Limitations và Ethics Statement.
+7. Xin vốn sớm, chi tiền muộn: mọi khoản chi thật (API trả phí, host trả phí, thù lao) chỉ sau cổng vốn nv5 trên Bảng việc. Ngoại lệ (Đức duyệt): cổng pilot agent pl0 (chỉ sim, trần 3 USD) và pilot nhỏ pl2 (trần khoảng 5 USD).
