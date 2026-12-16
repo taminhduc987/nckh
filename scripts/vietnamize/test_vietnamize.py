@@ -121,18 +121,7 @@ def test_gold_still_passes_on_overlay(overlay):
     assert doms["airline"]["gold_pass"] == doms["airline"]["n_tasks"] == 50, doms["airline"]["gold_fail"]
 
 
-def test_lookup_is_diacritic_sensitive_documented(overlay):
-    """GHI NHẬN rủi ro thiết kế (chưa quyết): tool gốc find_user_id_by_name_zip so khớp có dấu, nên tên gõ
-    không dấu (vd. "Pham", "Quoc Bao") hoặc tách sai họ/tên (vd. "Bảo" + "Phạm") KHÔNG tìm thấy user. Sau Việt hóa,
-    điều kiện gõ không dấu bị bất lợi cơ học ở bước xác thực (agent phải tự khôi phục dấu). Nếu Đức đổi quyết
-    định (vd. tra cứu bỏ dấu), test này phải đổi theo, và sim/ phải dùng cùng cơ chế."""
-    out, man = overlay
-    mp = man["mapping"]["retail"]
-    first, last = mp["first_name"]["Ethan"], mp["last_name"]["Garcia"]  # user gốc ethan_garcia_1261, zip 80280
-    from vietnamize import slug
-    first_ascii = " ".join(slug(w).capitalize() for w in first.split())
-    cases = [(first, last), (first.lower(), last.lower()), (first_ascii, slug(last).capitalize()),
-             (first.split()[-1], last)]
+def _lookup(out, cases, mode):
     code = (
         "import sys,json; sys.path.insert(0, %r)\n"
         "from loguru import logger; logger.remove()\n"
@@ -143,11 +132,47 @@ def test_lookup_is_diacritic_sensitive_documented(overlay):
         "for f,l in %r:\n"
         "    r=env.get_response(ToolCall(id='x',name='find_user_id_by_name_zip',"
         "arguments={'first_name':f,'last_name':l,'zip':'80280'}))\n"
-        "    res.append(not r.error)\n"
-        "print(json.dumps(res))\n"
+        "    res.append(None if r.error else r.content)\n"
+        "tool=env.get_tools()\n"
+        "t=[x for x in tool if x.name=='find_user_id_by_name_zip'][0]\n"
+        "print(json.dumps({'res':res,'schema':t.openai_schema}, ensure_ascii=False))\n"
     ) % (str(REPO / "viet_gym"), cases)
-    env = dict(os.environ, TAU2_DATA_DIR=str(out))
-    res = json.loads(subprocess.run([sys.executable, "-c", code], env=env, check=True, capture_output=True,
-                                    text=True).stdout.strip().splitlines()[-1])
-    # có dấu đúng: tìm thấy (kể cả chữ thường); bỏ dấu hoặc chỉ lấy tên cuối: KHÔNG tìm thấy
-    assert res == [True, True, False, False], (cases, res)
+    env = dict(os.environ, TAU2_DATA_DIR=str(out), NCKH_NAME_LOOKUP=mode)
+    return json.loads(subprocess.run([sys.executable, "-c", code], env=env, check=True, capture_output=True,
+                                     text=True).stdout.strip().splitlines()[-1])
+
+
+def _lookup_cases(man):
+    mp = man["mapping"]["retail"]
+    first, last = mp["first_name"]["Ethan"], mp["last_name"]["Garcia"]  # user gốc ethan_garcia_1261, zip 80280
+    from vietnamize import slug
+    first_ascii = " ".join(slug(w).capitalize() for w in first.split())
+    return [(first, last), (first.lower(), last.lower()), (first_ascii, slug(last).capitalize()),
+            ("  " + first_ascii.upper() + " ", slug(last)), (first.split()[-1], last)]
+
+
+def test_lookup_fold_finds_unaccented_names(overlay):
+    """QD4 (chốt 2026-12-16, phương án B): tra cứu tên KHÔNG phân biệt dấu (NCKH_NAME_LOOKUP=fold, mặc định).
+    Tên gõ không dấu / chữ hoa / thừa khoảng trắng vẫn tìm thấy đúng user; tách sai họ-tên (chỉ lấy tên cuối) vẫn
+    KHÔNG tìm thấy (đó là lỗi hiểu tên của agent, như nhau ở hai điều kiện kiểu gõ). Schema tool agent thấy không đổi."""
+    out, man = overlay
+    cases = _lookup_cases(man)
+    fold = _lookup(out, cases, "fold")
+    exact = _lookup(out, cases, "exact")
+    uid = fold["res"][0]
+    assert uid and uid.endswith("_1261"), fold["res"]
+    assert fold["res"] == [uid, uid, uid, uid, None], (cases, fold["res"])
+    # chế độ exact = hành vi gốc của SEATauBench (ablation): bỏ dấu thì không thấy
+    assert exact["res"] == [uid, uid, None, None, None], (cases, exact["res"])
+    assert fold["schema"] == exact["schema"]
+
+
+def test_lookup_fold_has_no_collisions(overlay):
+    """Bỏ dấu không được làm 2 user trùng (first, last, zip): nếu trùng, tool trả 'User not found' thay vì đoán."""
+    out, _ = overlay
+    sys.path.insert(0, str(REPO / "viet_gym"))
+    import name_lookup
+    db = json.loads((out / "tau2/domains/retail/vi/db.json").read_text(encoding="utf-8"))
+    assert name_lookup.collisions(db["users"]) == []
+    assert name_lookup.fold("  Trần  Văn Hùng ") == "tran van hung" == name_lookup.fold("TRAN van HUNG")
+    assert name_lookup.fold("Đặng Thị Ánh") == "dang thi anh"

@@ -180,6 +180,8 @@ if __name__ == "__main__":
     ap.add_argument("--rescore", action="store_true")
     ap.add_argument("--yes", action="store_true", help="đồng ý gọi API judge thật (tốn tiền)")
     a = ap.parse_args()
+    import name_lookup
+    print(f"name_lookup={name_lookup.info()['mode']} (phải trùng chế độ lúc thu/chạy sim, xem run_config.name_lookup)")
     if a.tau2_results:
         rows = score_tau2_results(a.tau2_results, a.out, a.domain, a.lang_id, a.eval_type, a.judge_llm,
                                   a.judge_args, a.yes)

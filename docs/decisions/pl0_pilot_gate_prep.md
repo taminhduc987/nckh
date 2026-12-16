@@ -13,6 +13,8 @@ Tải wheel `litellm==1.82.6` (bản cao nhất SEATauBench cho phép) và đọ
 
 Việc **gọi được hay không** (tham số Haiku 5.5 không nhận `temperature`, thinking tắt, tool calling của từng model qua litellm cũ) chỉ biết được khi gọi thật. [Chưa kiểm]
 
+**Bổ sung 16/12 (kiểm lại bằng chạy thật, `scripts/pilot/pl0_prepare.py`):** bảng giá *đóng gói* đúng là thiếu hai model đó, nhưng litellm mặc định *tải* bảng giá mới từ GitHub khi import, và bản tải về đã có `claude-haiku-5-5` và `gpt-6-luna` với đúng 0,10 / 0,50 USD/1M, hỗ trợ function calling. `register_model` vì vậy chỉ là lớp bảo hiểm khi mất mạng (đặt `LITELLM_LOCAL_MODEL_COST_MAP=True` để thấy cảnh đó); script đã thử cả hai trường hợp, chi phí tính ra khớp. Lưu ý: vượt 272k token mỗi lời gọi thì GPT-6 Luna tính giá bậc cao hơn (không xảy ra với phiên của ta). Việc gọi được thật vẫn [Chưa kiểm].
+
 ## Ước tính chi phí cổng pilot (công thức của qd1, mức "cao", không cache)
 - 20 task × 1 trial × 2 model agent (Haiku 5.5, GPT-6 Luna): mỗi phiên agent khoảng 0,0255 USD → khoảng 0,51 USD/model.
 - User sim Qwen (DeepInfra): khoảng 0,0019 USD/phiên → khoảng 0,04 USD/model.
