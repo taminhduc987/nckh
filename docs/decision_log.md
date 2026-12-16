@@ -33,6 +33,7 @@ Bảng "Đề xuất, chưa chốt" giữ những thứ đang dùng tạm, để
 
 | Từ ngày | Đề xuất | Chờ ai | Ghi chú |
 | --- | --- | --- | --- |
+| 2026-12-16 | QD2: đề xuất giữ nguyên 20 task seed 300 (12 retail/8 airline) + practice retail/73; giữ 5 task passive DB nhưng báo cáo riêng, dùng reward tổng và sensitivity analysis; chỉ thay nếu xác nhận no-op đạt reward tổng bằng judge hợp lệ. **Chờ Đức duyệt, chưa phải quyết định đã chốt.** | Đức (chờ duyệt) | `docs/decisions/qd2_task_plan.md` trên branch `qd2-review-task-plan` |
 | 2026-12-15 | RQ2–RQ5 và giả thuyết confirmatory H1–H3 như trong đề cương | Nhóm, GVHD | RQ1 và RQ6 đã chốt |
 | 2026-12-08 | Danh sách 20 task (12 retail, 8 airline) + task luyện tập retail/73, gồm 5 task kiểu "agent phải từ chối" | Đức | `app/task_plan.json` |
 | 2026-12-08 | Gán kiểu gõ trong-chủ-thể (`NCKH_TYPING_MODE=assigned`), kiểu gõ gắn với task | Đức | `app/assignment.py` |
