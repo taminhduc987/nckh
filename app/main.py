@@ -13,6 +13,7 @@ import secrets
 import sys
 import threading
 import time
+import traceback
 import zipfile
 
 from fastapi import FastAPI, Form, Request
@@ -214,6 +215,12 @@ def consent_get(request: Request):
     return page(request, "consent.html", version=settings.CONSENT_VERSION, c=settings.CONSENT_FIELDS, error=None)
 
 
+@app.get("/consent/full", response_class=HTMLResponse)
+def consent_full(request: Request):
+    """Phiếu đầy đủ (docs/ethics/consent_v1.0.md mục 2). Công khai, không cần mã: đọc được trước khi nhận mã."""
+    return page(request, "consent_full.html", version=settings.CONSENT_VERSION, c=settings.CONSENT_FIELDS)
+
+
 @app.post("/consent")
 async def consent_post(request: Request):
     p = me(request)
@@ -224,8 +231,9 @@ async def consent_post(request: Request):
     if not all(form.get(k) == "on" for k in needed):
         return page(request, "consent.html", version=settings.CONSENT_VERSION, c=settings.CONSENT_FIELDS,
                     error="Cần tick cả hai ô để tham gia.")
-    db.exec("UPDATE participants SET consent_at=?, consent_version=? WHERE code=?",
-            (time.time(), settings.CONSENT_VERSION, p["code"]))
+    # c_share: ô TÙY CHỌN (không tick vẫn tham gia được) cho phép đưa hội thoại ẩn danh vào bộ dữ liệu công khai
+    db.exec("UPDATE participants SET consent_at=?, consent_version=?, share_public=? WHERE code=?",
+            (time.time(), settings.CONSENT_VERSION, int(form.get("c_share") == "on"), p["code"]))
     return RedirectResponse("/flow", status_code=303)
 
 
@@ -303,6 +311,13 @@ class MsgIn(BaseModel):
     n_paste_blocked: int | None = None
 
 
+def _log_exc(what: str, e: BaseException):
+    """G4 (DMP): log loại lỗi + stack, KHÔNG log thông điệp lỗi (lỗi của litellm có thể chứa đoạn prompt,
+    tức tin nhắn người tham gia). Log stdout bị Render giữ ngoài tầm kiểm soát của nhóm."""
+    stack = "".join(traceback.format_tb(e.__traceback__))
+    logger.error("{}: {}.{}\n{}", what, type(e).__module__, type(e).__name__, stack)
+
+
 @app.post("/api/task/{sid}/message")
 def api_message(request: Request, sid: str, body: MsgIn):
     p, s = _own_session(request, sid)
@@ -354,7 +369,7 @@ def api_message(request: Request, sid: str, body: MsgIn):
             finalize(sid, reason, reward=reward if settings.SCORE_ONLINE else None)
         return {"agent_messages": info.get("agent_messages", []), "done": done}
     except Exception as e:  # noqa: BLE001
-        logger.exception("step failed")
+        _log_exc("step failed", e)
         db.exec("UPDATE sessions SET error=? WHERE id=?", (repr(e)[:500], sid))
         return JSONResponse({"error": "Có lỗi hệ thống, vui lòng thử gửi lại."}, status_code=500)
     finally:
@@ -371,8 +386,8 @@ def api_end(request: Request, sid: str):
         reward = None
         try:
             _, reward, done, _, info = live.env.step(STOP_TOKEN)
-        except Exception:  # noqa: BLE001
-            logger.exception("end step failed")
+        except Exception as e:  # noqa: BLE001
+            _log_exc("end step failed", e)
         finalize(sid, "user_end", reward=reward if settings.SCORE_ONLINE else None)
     return {"done": True}
 
@@ -401,8 +416,16 @@ async def post_post(request: Request, sid: str):
     form = await request.form()
     ans = {k: form.get(k) for k in POST_FIELDS}
     if any(ans[k] not in POST_FIELDS[k] for k in POST_FIELDS):
-        return page(request, "post.html", sid=sid, fields=POST_FIELDS, error="Vui lòng trả lời tất cả câu hỏi.")
-    ans["comment"] = (form.get("comment") or "")[:500]
+        return page(request, "post.html", sid=sid, fields=POST_FIELDS, ans=ans, comment=form.get("comment") or "",
+                    error="Vui lòng trả lời tất cả câu hỏi.")
+    comment = (form.get("comment") or "").strip()[:500]
+    # G1 (DMP): ô góp ý tự do cũng qua bộ lọc PII như tin nhắn chat; có PII thì yêu cầu sửa, KHÔNG lưu.
+    pii = find_pii(comment)
+    if pii:
+        return page(request, "post.html", sid=sid, fields=POST_FIELDS, ans=ans, comment=comment,
+                    error="Góp ý có vẻ chứa thông tin cá nhân thật (" + ", ".join(pii)
+                    + "). Vui lòng xóa phần đó rồi gửi lại.")
+    ans["comment"] = comment
     db.upsert("post_task", {"session_id": sid, "answers_json": json.dumps(ans, ensure_ascii=False),
                             "created_at": time.time()}, ["session_id"])
     return RedirectResponse("/flow", status_code=303)
@@ -430,6 +453,8 @@ def withdraw(request: Request):
 def delete_participant(code: str):
     for s in db.all("SELECT id FROM sessions WHERE participant=?", (code,)):
         envs.drop(s["id"])
+        # G2: giữ lại DUY NHẤT session_id (tombstone) để xóa được bản sao trong các file export cũ.
+        db.upsert("withdrawn_sessions", {"session_id": s["id"]}, ["session_id"], update=False)
         db.exec("DELETE FROM runs WHERE session_id=?", (s["id"],))
         db.exec("DELETE FROM turns WHERE session_id=?", (s["id"],))
         db.exec("DELETE FROM post_task WHERE session_id=?", (s["id"],))
@@ -637,6 +662,9 @@ scores       : kết quả chấm offline (score_runs.py, evaluator gốc SEATau
 run_config   : mọi tham số ảnh hưởng kết quả: commit SEATauBench, model agent + args (temperature...), seed,
                lang_id, max_steps, task_plan, sha256 của policy/tools/db/tasks tiếng Việt.
 runs/        : SimulationRun JSON đầy đủ (cùng định dạng `tau2 run`) của phiên kết thúc bình thường.
+withdrawn    : session_id của phiên đã rút lui (schema 1.2). XÓA các phiên này khỏi MỌI bản export cũ đang giữ.
+               Chỉ có session_id: không mã tham gia, không thời điểm.
+participants.share_public: 1 = đồng ý đưa hội thoại ẩn danh vào bộ dữ liệu công khai; 0/trống = KHÔNG công bố.
 runs_partial/: lịch sử đến lượt cuối của phiên bị gián đoạn (lost_session...), {"partial": true, "messages": [...]}.
 Thời gian: epoch giây (UTC) và cột *_iso. Schema: file SCHEMA_VERSION; mô tả đầy đủ ở docs/data_contract.md.
 """
@@ -657,6 +685,7 @@ def admin_export(request: Request):
         row = {"pid": pid(r["code"]), "consent_version": r["consent_version"],
                "consent_iso": _iso(r["consent_at"]), "finished": int(r["finished_at"] is not None)}
         row.update(json.loads(r["survey_json"] or "{}"))
+        row["share_public"] = r.get("share_public")
         participants.append(row)
     sessions = []
     for r in db.all("SELECT * FROM sessions ORDER BY participant, position"):
@@ -674,8 +703,9 @@ def admin_export(request: Request):
         if r["session_id"] in sids:
             post.append({"session_id": r["session_id"], **json.loads(r["answers_json"]), "created_iso": _iso(r["created_at"])})
     scores = [r for r in db.all("SELECT * FROM scores ORDER BY session_id") if r["session_id"] in sids]
+    withdrawn = db.all("SELECT session_id FROM withdrawn_sessions ORDER BY session_id")  # G2, sắp theo id
     tables = {"participants": participants, "sessions": sessions, "turns": turns, "post_task": post,
-              "scores": scores}
+              "scores": scores, "withdrawn": withdrawn}
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -705,8 +735,8 @@ def _reaper():
                 if live and live.busy.acquire(blocking=False):
                     live.env.step(STOP_TOKEN)
                     live.busy.release()
-            except Exception:  # noqa: BLE001
-                logger.exception("reaper")
+            except Exception as e:  # noqa: BLE001
+                _log_exc("reaper", e)
             finalize(sid, "idle_timeout")
 
 

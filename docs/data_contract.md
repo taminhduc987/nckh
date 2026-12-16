@@ -1,4 +1,4 @@
-# Hợp đồng dữ liệu export (data contract) — phiên bản schema `1.1`
+# Hợp đồng dữ liệu export (data contract) — phiên bản schema `1.2`
 
 File này mô tả **chính xác** những gì `/admin/export` (web thu dữ liệu) và `app/score_runs.py` xuất ra, để pipeline
 phân tích (`analysis/`) đọc mà không phải đoán. Mọi thay đổi phá vỡ (xóa/đổi tên/đổi nghĩa/đổi thứ tự cột) phải:
@@ -15,7 +15,7 @@ Nguồn sự thật trong code: `app/db.py` (`EXPORT_SCHEMA_VERSION`, `EXPORT_CO
 
 | File | Nội dung |
 |---|---|
-| `SCHEMA_VERSION` | một dòng, vd. `1.1` |
+| `SCHEMA_VERSION` | một dòng, vd. `1.2` |
 | `README.txt` | mô tả ngắn (tiếng Việt), trùng ý với file này |
 | `run_config.jsonl` | mỗi dòng 1 cấu hình: `{"config_hash", "config_json", "created_at"}`; `config_json` là chuỗi JSON (mục 4) |
 | `participants.csv/.jsonl` | 1 dòng / người tham gia chưa rút lui |
@@ -23,6 +23,7 @@ Nguồn sự thật trong code: `app/db.py` (`EXPORT_SCHEMA_VERSION`, `EXPORT_CO
 | `turns.csv/.jsonl` | 1 dòng / tin nhắn của người tham gia |
 | `post_task.csv/.jsonl` | 1 dòng / câu trả lời sau task chính |
 | `scores.csv/.jsonl` | 1 dòng / phiên đã chấm offline (mục 3) |
+| `withdrawn.csv/.jsonl` | (1.2) 1 dòng / phiên của người đã rút lui, cột duy nhất `session_id`. **Bắt buộc**: xóa các phiên này khỏi mọi bản export cũ đang giữ và loại khỏi phân tích |
 | `runs/<session_id>.json` | `SimulationRun` JSON đầy đủ (định dạng của `tau2 run`, SEATauBench 312f3e6) của phiên kết thúc |
 | `runs_partial/<session_id>.json` | `{"partial": true, "messages": [...]}`: lịch sử tới lượt cuối của phiên bị gián đoạn |
 
@@ -50,6 +51,7 @@ Quy ước chung:
 | `ime` | str | `Telex`, `VNI`, `Bàn phím điện thoại`, `Không dùng`, `Khác` |
 | `habit` | str | thói quen gõ dấu: `Luôn có dấu` … `Luôn không dấu` (5 mức) |
 | `shop_freq` | str | `Hàng tuần`, `Hàng tháng`, `Vài lần/năm`, `Hiếm khi` |
+| `share_public` | 0/1 | (1.2) ô **tùy chọn** trong consent v1.0: 1 = đồng ý đưa hội thoại ẩn danh vào bộ dữ liệu công khai. 0 hoặc trống (người đồng ý trước 1.2) = **không** được công bố công khai, chỉ chia sẻ có kiểm soát (DMP) |
 
 ### `sessions.csv`
 | Cột | Kiểu | Ý nghĩa |
@@ -142,3 +144,6 @@ overlay, tên/địa chỉ là bản Việt. `run_config.vietnamize` cho biết 
   các bảng cũ giữ nguyên cột và thứ tự như trước PR (DB tạo mới).
 - `1.1` (PR retry 429/5xx): thêm cột `llm_retries` vào CUỐI `sessions.csv` và `turns.csv` (cột cũ giữ nguyên thứ tự).
   Trong `runs/`, `AssistantMessage.usage.nckh_llm_retries` ghi số retry của từng lời gọi.
+- `1.2` (PR sửa DMP G1/G2/G4 + consent v1.0): thêm cột `share_public` vào CUỐI `participants.csv` (sau các cột
+  khảo sát); thêm file `withdrawn.csv/.jsonl` (`session_id` của phiên đã rút lui: DB giữ tombstone, không mã tham
+  gia, không thời điểm). `post_task.comment` từ bản này đã qua bộ lọc PII (bản cũ thì chưa: vẫn phải rà tay).

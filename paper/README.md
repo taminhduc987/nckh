@@ -46,5 +46,5 @@ Overleaf: tải cả thư mục `paper/` lên (hoặc import repo), compiler pdf
 
 ## Còn chờ người
 
-- **Đức chốt nơi viết:** Overleaf (nhóm cùng sửa, dễ cho người không quen git) hay repo `paper/` (có lịch sử, review qua PR). Đề xuất: viết ở repo, đồng bộ Overleaf qua Git integration nếu nhóm có gói Overleaf hỗ trợ (cần kiểm gói).
+- ~~Đức chốt nơi viết~~ **Đã chốt 2026-12-16: viết trong repo `paper/`** (nguồn sự thật duy nhất, sửa qua branch + PR như code). Lý do: thành viên giao việc cho AI (Claude Code, Copilot…) sửa thẳng file `.tex`; có lịch sử và review; số liệu sinh từ `analysis/` nằm cùng repo nên tái lập được. Overleaf chỉ dùng như **bản sao chỉ đọc** (tải zip `paper/` lên khi cần xem PDF hoặc gửi GVHD đọc/bình luận); góp ý trên Overleaf phải chép về repo qua PR, không sửa song song hai nơi. Xem lại khi gần nộp nếu cả nhóm cần sửa cùng lúc.
 - **Trang** đọc khung, sửa tiêu đề làm việc và danh sách đóng góp nếu cần.

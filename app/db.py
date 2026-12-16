@@ -47,13 +47,17 @@ SCHEMA = [
   db_reward DOUBLE PRECISION, env_assertion_reward DOUBLE PRECISION, action_reward DOUBLE PRECISION,
   communicate_reward DOUBLE PRECISION, nl_reward DOUBLE PRECISION, n_nl_assertions INTEGER, n_nl_met INTEGER,
   language_correctness DOUBLE PRECISION)""",
+    # G2 (DMP): tombstone của phiên đã rút lui. CHỈ có session_id (16 hex ngẫu nhiên): không mã tham gia,
+    # không thời điểm, không nội dung -> không nối được về người thật (participants.withdrawn_at có mã nhưng
+    # không có session_id). Xuất thành withdrawn.csv để xóa bản sao ở các lần export cũ.
+    "CREATE TABLE IF NOT EXISTS withdrawn_sessions (session_id TEXT PRIMARY KEY)",
     "CREATE INDEX IF NOT EXISTS idx_sessions_participant ON sessions (participant)",
 ]
 
 # ---- Hợp đồng dữ liệu export (docs/data_contract.md) ----
 # Thứ tự cột CSV CỐ ĐỊNH, không phụ thuộc thứ tự cột trong DB (DB cũ được migrate thì cột mới nằm cuối bảng).
 # Đổi bất kỳ danh sách nào ở đây = đổi hợp đồng: tăng EXPORT_SCHEMA_VERSION, cập nhật docs + test.
-EXPORT_SCHEMA_VERSION = "1.1"
+EXPORT_SCHEMA_VERSION = "1.2"
 SCORE_COLS = ["session_id", "scored_at", "scorer_version", "eval_type", "judge_llm", "judge_args",
               "judge_calls", "judge_cost", "seatau_commit", "tau2_data_dir", "termination_reason",
               "reward", "reward_basis", "db_reward", "env_assertion_reward", "action_reward",
@@ -62,7 +66,8 @@ SCORE_COLS = ["session_id", "scored_at", "scorer_version", "eval_type", "judge_l
 EXPORT_COLUMNS = {
     # participants: 4 cột cố định + các khóa khảo sát theo thứ tự SURVEY_FIELDS trong main.py
     "participants": ["pid", "consent_version", "consent_iso", "finished",
-                     "age_band", "region", "device", "ime", "habit", "shop_freq"],
+                     "age_band", "region", "device", "ime", "habit", "shop_freq",
+                     "share_public"],  # 1.2: + share_public (ô tùy chọn trong consent, G5)
     "sessions": ["id", "participant", "config_hash", "domain", "task_id", "position", "is_practice",
                  "typing_condition", "started_at", "ended_at", "end_reason", "n_user_turns", "reward",
                  "agent_cost", "prompt_tokens", "completion_tokens", "agent_llm", "error",
@@ -72,11 +77,12 @@ EXPORT_COLUMNS = {
     "post_task": ["session_id", "solved", "satisfaction", "scenario_clear", "followed_typing", "comment",
                   "created_iso"],
     "scores": SCORE_COLS,
+    "withdrawn": ["session_id"],  # 1.2: phiên đã rút lui, analysis/ phải loại khỏi mọi bản export cũ (G2)
 }
 
 # Cột thêm sau bản đầu: tự bổ sung khi mở DB cũ (ALTER TABLE ADD COLUMN).
 MIGRATIONS = {
-    "participants": {"paid_at": "DOUBLE PRECISION", "note": "TEXT"},
+    "participants": {"paid_at": "DOUBLE PRECISION", "note": "TEXT", "share_public": "INTEGER"},
     "sessions": {"prompt_tokens": "INTEGER", "completion_tokens": "INTEGER", "agent_llm": "TEXT",
                  "llm_retries": "INTEGER"},
     "turns": {"agent_cost": "DOUBLE PRECISION", "llm_retries": "INTEGER"},

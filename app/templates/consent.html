@@ -4,20 +4,21 @@
 {% macro v(x) %}{% if x %}{{ x }}{% else %}<em>chưa chốt</em>{% endif %}{% endmacro %}
 {% block body %}
 <h1>Trước khi bắt đầu</h1>
+{# Tóm tắt 5 dòng: docs/ethics/consent_v1.0.md mục 3. Phiếu đầy đủ (mục 2): /consent/full #}
 <dl class="facts card">
-  <div><dt>Mục đích</dt><dd>So sánh cách người Việt và máy mô phỏng trò chuyện với trợ lý chăm sóc khách hàng. Nhóm sinh viên ĐH Thủy lợi thực hiện, có giảng viên hướng dẫn.</dd></div>
-  <div><dt>Bạn làm gì</dt><dd>Đóng vai khách theo kịch bản hư cấu: 1 lượt thử, vài nhiệm vụ chính, {{ c.duration }}.</dd></div>
-  <div><dt>Thu thập</dt><dd>Tin nhắn, thời gian soạn, số lần xóa, câu trả lời khảo sát. Không thu tên, email, SĐT, IP.</dd></div>
-  <div><dt>Bên thứ ba</dt><dd>Tin nhắn được gửi tới dịch vụ mô hình ngôn ngữ ({{ v(c.llm_provider) }}) để tạo câu trả lời. Dữ liệu lưu tại: {{ v(c.storage) }}.</dd></div>
-  <div><dt>Công bố</dt><dd>Chỉ dữ liệu đã ẩn danh, phục vụ nghiên cứu. Thời hạn lưu: {{ v(c.retention) }}.</dd></div>
-  <div><dt>Thù lao</dt><dd>{{ v(c.payment) }}. Nhận mã ở bước cuối.</dd></div>
-  <div><dt>Rút lui</dt><dd>Bất cứ lúc nào, không cần lý do; dữ liệu gắn với mã của bạn bị xóa.</dd></div>
-  <div><dt>Liên hệ</dt><dd>{{ v(c.contact) }}</dd></div>
+  <div><dt>Bạn làm gì</dt><dd>Đóng vai khách theo kịch bản hư cấu, nhắn tin với trợ lý AI (1 lượt thử + 4 nhiệm vụ, có nhiệm vụ yêu cầu gõ không dấu), {{ c.duration }}.</dd></div>
+  <div><dt>Thu gì</dt><dd>Tin nhắn, thời gian soạn, khảo sát ngắn. Chúng tôi không hỏi và không lưu tên, email, SĐT, IP; nhà cung cấp máy chủ có thể tự ghi nhật ký kỹ thuật tạm thời (gồm IP). Đừng nhập thông tin thật.</dd></div>
+  <div><dt>Ai thấy</dt><dd>Tin nhắn được gửi tới dịch vụ AI ({{ v(c.llm_provider) }}, máy chủ ở nước ngoài); dữ liệu lưu tại {{ v(c.storage) }}, chỉ nhóm quản lý dữ liệu truy cập.</dd></div>
+  <div><dt>Công bố</dt><dd>Chỉ ở dạng ẩn danh, phục vụ nghiên cứu; lưu {{ v(c.retention) }}.</dd></div>
+  <div><dt>Quyền của bạn</dt><dd>Tự nguyện, không ảnh hưởng học tập; rút lui bất cứ lúc nào bằng nút "Rút khỏi nghiên cứu", dữ liệu bị xóa ngay. Thù lao: {{ v(c.payment) }}.</dd></div>
 </dl>
+<p><a href="/consent/full" target="_blank" rel="noopener">Đọc phiếu đầy đủ</a> (bắt buộc đọc trước khi đồng ý).</p>
 <p class="muted small">Bản {{ version }}{% if version.endswith("draft") %} · bản nháp, chờ giảng viên hướng dẫn duyệt{% endif %}.</p>
 <form method="post" action="/consent" class="stack">
-  <label class="check"><input type="checkbox" name="c_agree"><span>Tôi đã đọc, đồng ý tham gia và từ 18 tuổi trở lên.</span></label>
-  <label class="check"><input type="checkbox" name="c_no_pii"><span>Tôi sẽ chỉ dùng thông tin trong kịch bản, không nhập thông tin thật của mình.</span></label>
+  <label class="check"><input type="checkbox" name="c_agree"><span>Tôi đã đọc phiếu đầy đủ, đồng ý tham gia và tôi từ 18 tuổi trở lên.</span></label>
+  <label class="check"><input type="checkbox" name="c_no_pii"><span>Tôi sẽ chỉ dùng thông tin trong kịch bản, không nhập thông tin thật của mình hay người khác.</span></label>
+  <p class="muted small">Tùy chọn (không ảnh hưởng việc tham gia):</p>
+  <label class="check"><input type="checkbox" name="c_share"><span>Tôi đồng ý cho hội thoại đã ẩn danh của tôi được đưa vào bộ dữ liệu công khai kèm bài báo.</span></label>
   {% if error %}<p class="err">{{ error }}</p>{% endif %}
   <button type="submit" class="btn">Đồng ý và tiếp tục</button>
 </form>

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Phiếu thông tin và đồng ý tham gia{% endblock %}
+{% block wrapclass %}narrow{% endblock %}
+{% macro v(x) %}{% if x %}{{ x }}{% else %}<em>chưa chốt</em>{% endif %}{% endmacro %}
+{% block body %}
+{# Nguyên văn docs/ethics/consent_v1.0.md mục 2 (Quỳnh phụ trách nội dung). Sửa nội dung = sửa cả hai nơi. #}
+<article class="card stack consent-full">
+<h1>Phiếu thông tin và đồng ý tham gia nghiên cứu</h1>
+<p><strong>"Người dùng Việt và trợ lý AI chăm sóc khách hàng"</strong> · Phiên bản {{ version }}{% if version.endswith("draft") %} (bản nháp, chờ giảng viên hướng dẫn duyệt){% endif %}</p>
+
+<p><strong>Ai thực hiện.</strong> Nhóm nghiên cứu khoa học sinh viên Trường Đại học Thủy lợi, dưới sự hướng dẫn của {{ v(c.supervisor) }}.</p>
+
+<p><strong>Mục đích.</strong> Trợ lý AI thường được kiểm thử bằng "người dùng mô phỏng" do máy tạo. Chúng tôi kiểm tra kết quả đó có đúng với người Việt thật không, cả khi gõ có dấu và không dấu.</p>
+
+<p><strong>Bạn sẽ làm gì.</strong> Bạn đóng vai khách theo kịch bản <strong>hư cấu</strong> (đổi hàng, đặt vé…), nhắn tin với một trợ lý AI (không phải người): 1 lượt thử và 4 nhiệm vụ, mỗi nhiệm vụ yêu cầu gõ có dấu hoặc không dấu, kèm vài câu hỏi ngắn. Tổng thời gian: {{ c.duration }}.</p>
+
+<p><strong>Dữ liệu được thu.</strong> Tin nhắn hai bên; thời gian soạn, số lần xóa; khảo sát (nhóm tuổi, vùng miền, thiết bị, bộ gõ, thói quen gõ dấu, mức mua sắm trực tuyến) và câu hỏi sau nhiệm vụ. <strong>Chúng tôi không hỏi và không lưu</strong> họ tên, email, số điện thoại, IP; nhà cung cấp máy chủ có thể tự ghi nhật ký kỹ thuật tạm thời (gồm IP). Tin nhắn có vẻ chứa số điện thoại, email, số căn cước sẽ bị chặn.</p>
+
+<p><strong>Bên thứ ba và nơi lưu.</strong> Để trả lời và chấm điểm, tin nhắn được gửi tới dịch vụ AI có máy chủ ở nước ngoài: {{ v(c.llm_provider) }}. Dữ liệu lưu tại {{ v(c.storage) }}; chỉ người được giao quản lý dữ liệu truy cập.</p>
+
+<p><strong>Ẩn danh và công bố.</strong> Bạn dùng một mã ngẫu nhiên; khi phân tích, mã được thay bằng mã giả không truy ngược được. Kết quả công bố dạng tổng hợp; bộ dữ liệu ẩn danh có thể được chia sẻ cho nghiên cứu sau khi rà lại thông tin cá nhân. Thời hạn lưu: {{ v(c.retention) }}.</p>
+
+<p><strong>Rủi ro và lợi ích.</strong> Rủi ro rất thấp (mất thời gian, khó chịu nếu trợ lý trả lời sai; đừng làm theo lời khuyên của trợ lý ngoài đời). Không có lợi ích trực tiếp ngoài thù lao.</p>
+
+<p><strong>Thù lao.</strong> {{ v(c.payment) }}. Bạn nhận mã thù lao ở bước cuối.</p>
+
+<p><strong>Tự nguyện và rút lui.</strong> Tham gia là tự nguyện, không ảnh hưởng điểm số, học tập hay quan hệ với giảng viên. Bạn có thể dừng bất cứ lúc nào bằng nút <strong>"Rút khỏi nghiên cứu"</strong>, không cần lý do: mọi dữ liệu gắn với mã của bạn bị xóa ngay. Đã hoàn thành rồi vẫn yêu cầu xóa được bằng cách gửi mã tham gia tới địa chỉ liên hệ trước ngày chốt dữ liệu ({{ v(c.cutoff) }}); sau ngày đó kết quả tổng hợp không rút lại được, nhưng hội thoại của bạn vẫn bị loại khỏi bộ dữ liệu chia sẻ.</p>
+
+<p><strong>Liên hệ.</strong> {{ v(c.contact) }}.{% if c.ethics_contact %} Thắc mắc về quyền của người tham gia: {{ c.ethics_contact }}.{% endif %}</p>
+
+<p class="muted small">Xác nhận đồng ý (2 ô bắt buộc) và ô tùy chọn chia sẻ công khai nằm ở trang trước.</p>
+</article>
+{% endblock %}

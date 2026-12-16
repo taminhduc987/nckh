@@ -24,7 +24,7 @@ os.environ.pop("DATABASE_URL", None)
 if os.environ.get("NCKH_TEST_DATABASE_URL"):  # DB test riêng: xóa sạch trước khi chạy
     import psycopg
     with psycopg.connect(os.environ["NCKH_TEST_DATABASE_URL"], autocommit=True) as _c:
-        for _t in ("run_config", "participants", "sessions", "turns", "post_task", "runs", "scores"):
+        for _t in ("run_config", "participants", "sessions", "turns", "post_task", "runs", "scores", "withdrawn_sessions"):
             _c.execute(f"DROP TABLE IF EXISTS {_t}")
     os.environ["NCKH_DATABASE_URL"] = os.environ["NCKH_TEST_DATABASE_URL"]
 else:
@@ -44,7 +44,7 @@ A = {"x-admin-token": "test-admin"}
 # EXPORT_SCHEMA_VERSION và báo người dùng pipeline analysis/).
 EXPORT_COLUMNS = {
     "participants": ["pid", "consent_version", "consent_iso", "finished",
-                     "age_band", "region", "device", "ime", "habit", "shop_freq"],
+                     "age_band", "region", "device", "ime", "habit", "shop_freq", "share_public"],  # 1.2
     "sessions": ["id", "participant", "config_hash", "domain", "task_id", "position", "is_practice",
                  "typing_condition", "started_at", "ended_at", "end_reason", "n_user_turns", "reward",
                  "agent_cost", "prompt_tokens", "completion_tokens", "agent_llm", "error",
@@ -57,6 +57,7 @@ EXPORT_COLUMNS = {
                "judge_calls", "judge_cost", "seatau_commit", "tau2_data_dir", "termination_reason",
                "reward", "reward_basis", "db_reward", "env_assertion_reward", "action_reward",
                "communicate_reward", "nl_reward", "n_nl_assertions", "n_nl_met", "language_correctness"],
+    "withdrawn": ["session_id"],  # 1.2 (G2)
 }
 
 
@@ -71,10 +72,10 @@ def _new_code(client):
     return r.json()["codes"][0]
 
 
-def _onboard(client, code):
+def _onboard(client, code, share=False):
     r = client.post("/login", data={"code": code}, follow_redirects=False)
     assert r.status_code == 303
-    consent = {k: "on" for k in ["c_agree", "c_no_pii"]}
+    consent = {k: "on" for k in ["c_agree", "c_no_pii"] + (["c_share"] if share else [])}
     assert client.post("/consent", data=consent, follow_redirects=False).status_code == 303
     survey = {k: v[0] for k, v in main.SURVEY_FIELDS.items()}
     assert client.post("/survey", data=survey, follow_redirects=False).status_code == 303
@@ -152,8 +153,8 @@ def test_full_flow_and_export(client):
     for name, cols in EXPORT_COLUMNS.items():  # hợp đồng dữ liệu: docs/data_contract.md
         header = next(_csv.reader(io.StringIO(z.read(f"{name}.csv").decode("utf-8-sig"))))
         assert header == cols, (name, header)
-    assert z.read("SCHEMA_VERSION").decode().strip() == "1.1"
-    assert list(main.SURVEY_FIELDS) == EXPORT_COLUMNS["participants"][4:]  # đổi khảo sát = đổi hợp đồng
+    assert z.read("SCHEMA_VERSION").decode().strip() == "1.2"
+    assert list(main.SURVEY_FIELDS) == EXPORT_COLUMNS["participants"][4:10]  # đổi khảo sát = đổi hợp đồng
     cfg = json.loads(z.read("run_config.jsonl").decode().splitlines()[0])
     c = json.loads(cfg["config_json"])
     assert c["lang_id"] == "vi" and c["agent_llm"] == "gpt-4o-mini" and c["max_steps"] == 200
@@ -316,3 +317,94 @@ def test_llm_429_is_retried_not_session_ending(client, monkeypatch):
     assert s["end_reason"] == "user_end" and s["llm_retries"] == 3 and not s["error"]
     run = json.loads(main.db.one("SELECT run_json FROM runs WHERE session_id=?", (sid,))["run_json"])
     assert sum((m.get("usage") or {}).get("nckh_llm_retries", 0) for m in run["messages"]) == 3
+
+
+# ---------------- DMP G1, G2, G4 + consent v1.0 (docs/ethics) ----------------
+def _finish_task_to_post(client):
+    sid = _do_task(client)
+    assert client.get("/flow", follow_redirects=False).headers["location"] == f"/post/{sid}"
+    return sid
+
+
+def test_post_comment_pii_blocked(client):
+    """G1: ô góp ý sau task qua find_pii; có PII thì không lưu, giữ lại câu trả lời để sửa."""
+    code = _new_code(client)
+    _onboard(client, code)
+    _do_task(client)  # practice
+    sid = _finish_task_to_post(client)
+    ans = {k: v[1] for k, v in main.POST_FIELDS.items()}
+    r = client.post(f"/post/{sid}", data={**ans, "comment": "goi minh qua 0912345678 nhe"}, follow_redirects=False)
+    assert r.status_code == 200 and "thông tin cá nhân" in r.text
+    assert "0912345678" in r.text  # giữ nguyên để người dùng tự xóa
+    assert f'value="{ans["solved"]}" required checked' in r.text  # không bắt chọn lại
+    assert not main.db.one("SELECT 1 x FROM post_task WHERE session_id=?", (sid,))
+    r = client.post(f"/post/{sid}", data={**ans, "comment": "  tro ly tra loi cham  "}, follow_redirects=False)
+    assert r.status_code == 303
+    saved = json.loads(main.db.one("SELECT answers_json FROM post_task WHERE session_id=?", (sid,))["answers_json"])
+    assert saved["comment"] == "tro ly tra loi cham" and saved["solved"] == ans["solved"]
+
+
+def test_withdraw_tombstone_and_export(client):
+    """G2: rút lui để lại session_id (không gì khác) và xuất withdrawn.csv để xóa bản export cũ."""
+    code = _new_code(client)
+    _onboard(client, code, share=True)
+    assert main.db.one("SELECT share_public FROM participants WHERE code=?", (code,))["share_public"] == 1
+    sid = _do_task(client)
+    sids = {r["id"] for r in main.db.all("SELECT id FROM sessions WHERE participant=?", (code,))}
+    old = zipfile.ZipFile(io.BytesIO(client.get("/admin/export", headers=A).content))
+    assert sid in old.read("sessions.csv").decode("utf-8-sig")  # bản export cũ có phiên này
+    client.post("/withdraw")
+    tomb = {r["session_id"] for r in main.db.all("SELECT * FROM withdrawn_sessions")}
+    assert sids <= tomb
+    cols = main.db._columns("withdrawn_sessions")
+    assert cols == {"session_id"}  # không mã tham gia, không thời điểm -> không nối về người thật
+    z = zipfile.ZipFile(io.BytesIO(client.get("/admin/export", headers=A).content))
+    import csv as _csv
+    w = {r["session_id"] for r in _csv.DictReader(io.StringIO(z.read("withdrawn.csv").decode("utf-8-sig")))}
+    assert sids <= w
+    assert sid not in z.read("sessions.csv").decode("utf-8-sig") and code not in z.read("withdrawn.jsonl").decode()
+    main.delete_participant(code)  # rút lại lần nữa (admin) không lỗi, không nhân đôi
+    assert main.db.one("SELECT COUNT(*) c FROM withdrawn_sessions WHERE session_id=?", (sid,))["c"] == 1
+
+
+def test_share_public_optional(client):
+    code = _new_code(client)
+    _onboard(client, code)  # không tick ô tùy chọn vẫn tham gia được
+    assert main.db.one("SELECT share_public FROM participants WHERE code=?", (code,))["share_public"] == 0
+    z = zipfile.ZipFile(io.BytesIO(client.get("/admin/export", headers=A).content))
+    import csv as _csv
+    rows = list(_csv.DictReader(io.StringIO(z.read("participants.csv").decode("utf-8-sig"))))
+    assert {r["share_public"] for r in rows} <= {"0", "1", ""} and "0" in {r["share_public"] for r in rows}
+
+
+def test_consent_v1_pages(client):
+    code = _new_code(client)
+    client.post("/login", data={"code": code})
+    page = client.get("/consent").text
+    assert "Đọc phiếu đầy đủ" in page and 'href="/consent/full"' in page and 'name="c_share"' in page
+    assert "Không thu tên, email, SĐT, IP" not in page  # lời hứa tuyệt đối cũ đã bỏ
+    assert "nhật ký kỹ thuật tạm thời (gồm IP)" in page
+    assert page.count("<dt>") == 5  # tóm tắt 5 dòng (consent_v1.0.md mục 3)
+    full = TestClient(main.app).get("/consent/full")  # đọc được cả khi chưa có mã
+    assert full.status_code == 200 and "Tự nguyện và rút lui" in full.text and "ngày chốt dữ liệu" in full.text
+    r = client.post("/consent", data={"c_agree": "on", "c_share": "on"}, follow_redirects=False)
+    assert r.status_code == 200 and "Cần tick" in r.text  # ô tùy chọn không thay được ô bắt buộc
+
+
+def test_no_ip_or_prompt_in_logs():
+    """G4: Docker không ghi access log; log lỗi không chứa thông điệp (có thể là tin nhắn người tham gia)."""
+    cmd = next(l for l in (APP.parent / "Dockerfile").read_text().splitlines() if l.startswith("CMD"))
+    assert "--no-access-log" in cmd
+    secret = "litellm error: messages=[{'role': 'user', 'text': 'sdt toi " + "0912" + "345678'}]"
+    try:
+        raise RuntimeError(secret)  # dựng chuỗi động: stack in dòng mã nguồn, không in giá trị
+    except RuntimeError as e:
+        out = []
+        hid = main.logger.add(out.append, level="ERROR")  # app dùng loguru
+        try:
+            main._log_exc("step failed", e)
+        finally:
+            main.logger.remove(hid)
+    text = "".join(out)
+    assert "RuntimeError" in text and "step failed" in text
+    assert "0912345678" not in text and "'role'" not in text

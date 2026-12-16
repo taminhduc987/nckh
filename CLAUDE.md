@@ -39,7 +39,7 @@ File này là tài liệu bối cảnh chung: AI nào cũng đọc được (Cla
 - `viet_gym/llm_retry.py`: bọc `generate` của agent (pilot bọc thêm user simulator) để 429/5xx/timeout được thử lại với exponential backoff + jitter thay vì kết thúc phiên (`NCKH_LLM_RETRIES`, mặc định 6). Số retry ghi vào `usage.nckh_llm_retries` và cột export `llm_retries` (schema 1.1).
 - `viet_gym/test_viet_gym_env.py`: test parity với `tau2 run --lang-id vi`, kèm test e2e bằng mock LLM.
 - `app/`: FastAPI + Jinja2 + JS thuần. DB: Postgres qua `DATABASE_URL` (thu thật) hoặc SQLite (local/test), `db.py`. Mỗi hội thoại lưu thành `SimulationRun` JSON trong bảng `runs` (+ bản `partial` sau mỗi lượt).
-  - `main.py`: luồng mã tham gia → consent → khảo sát → task → câu hỏi sau task → mã thù lao (HMAC). Có `/withdraw` để xóa dữ liệu. Admin: `/admin/login` (cookie), `/admin`, `/admin/codes` (mã + thù lao + đã trả), export zip CSV/JSONL/runs (pid đã salt). Trần chi phí `NCKH_BUDGET_USD`. `/healthz`.
+  - `main.py`: luồng mã tham gia → consent → khảo sát → task → câu hỏi sau task → mã thù lao (HMAC). Có `/withdraw` để xóa dữ liệu (giữ tombstone `withdrawn_sessions(session_id)` → `withdrawn.csv` trong export, DMP G2). Ô góp ý sau task qua `find_pii` (G1). Consent v1.0: tóm tắt 5 dòng + `/consent/full` + ô tùy chọn `c_share` → `participants.share_public`. Admin: `/admin/login` (cookie), `/admin`, `/admin/codes` (mã + thù lao + đã trả), export zip CSV/JSONL/runs (pid đã salt). Trần chi phí `NCKH_BUDGET_USD`. `/healthz`.
   - `settings.py`: toàn bộ config qua biến môi trường `NCKH_*` (xem file).
   - `runtime.py`: EnvManager, mỗi phiên giữ env trong RAM, có idle reaper.
   - `assignment.py`: xoay vòng task; kiểu gõ gắn với task (đổi sau mỗi vòng) nên mỗi task gặp cả hai điều kiện, thứ tự ABBA/BAAB. Cân bằng chính xác khi số người là bội của 10 (20 task, 4 task/người).
@@ -48,7 +48,7 @@ File này là tài liệu bối cảnh chung: AI nào cũng đọc được (Cla
   - `pilot.py`: pilot end-to-end qua đúng luồng web, agent LLM thật + user simulator gốc (không có người thật). Không `--yes` thì chỉ ước tính chi phí.
 - `viet_gym/scoring.py`, `viet_gym/verify_gold.py`: gold trajectory vi đạt 114/114 retail, 50/50 airline; đánh dấu task `passive_db_pass` (agent thụ động vẫn đạt DB) vào `task_plan.json`.
 - `scripts/vietnamize/`: Việt hóa tên/địa chỉ retail (114 task) + tên airline (50 task) thành overlay `TAU2_DATA_DIR` (không sửa SEATauBench); gold vẫn 114/114, 50/50. Tool tra cứu tên so khớp CÓ DẤU (test ghi nhận rủi ro cho điều kiện không dấu). Docker build sẵn ở `/opt/nckh_vi_data` (chỉ dùng khi đặt `TAU2_DATA_DIR`).
-- `docs/data_contract.md`: hợp đồng schema export (v1.0). `select_tasks.py` sinh `task_plan.json`: hiện là **đề xuất** 20 task (12 retail, 8 airline) + practice retail/73, Đức chưa duyệt.
+- `docs/data_contract.md`: hợp đồng schema export (hiện `1.2`). `select_tasks.py` sinh `task_plan.json`: hiện là **đề xuất** 20 task (12 retail, 8 airline) + practice retail/73, Đức chưa duyệt.
   - `templates/`, `static/`: UI v2 (không dùng font hay CDN ngoài để không lộ IP người tham gia).
 - `Dockerfile`, `render.yaml`: deploy Render (Docker, free plan, `NCKH_DEMO=1`).
 
@@ -79,7 +79,8 @@ NCKH_DEMO=1 SEATAU_DIR=$PWD uvicorn main:app --app-dir <repo>/app --workers 1 --
 - Sim và real phải chấm cùng judge + cùng `TAU2_DATA_DIR`.
 - UI v2 (commit `0b9521c`) là **bản ứng viên để đóng băng** trước pilot. Không đổi UI trong lúc thu dữ liệu, vì sẽ thành confound.
 - Gán kiểu gõ **trong-chủ-thể** (`NCKH_TYPING_MODE=assigned`, ABBA/BAAB): mới là **đề xuất, Đức chưa chốt**.
-- Consent hiện là bản nháp `v0.1-draft`.
+- Consent: template web theo `docs/ethics/consent_v1.0.md` (biến `NCKH_CONSENT_*`, thêm `SUPERVISOR`, `CUTOFF`, `ETHICS_CONTACT`); version vẫn `*-draft` tới khi GVHD duyệt. Log: Docker chạy `--no-access-log`, lỗi chỉ log loại + stack, không log thông điệp (G4).
+- **Paper viết trong repo `paper/`** (2026-12-16), sửa qua PR; Overleaf chỉ là bản sao để đọc/biên dịch khi cần.
 - **Agent + judge (Đức duyệt 2026-12-16, trên giấy):** agent `claude-haiku-5-5` (không gửi temperature, tắt thinking), dự phòng `gpt-6-luna` (`reasoning_effort=none`), cuối cùng `gpt-5.4-mini`. Judge `gpt-6-luna`, luôn khác họ với agent. Model cuối chốt sau cổng pilot sim tiếng Việt. litellm mà SEATauBench pin (<1.82.7) chưa biết Haiku 5.5/GPT-6 Luna, phải kiểm ở cổng pilot. `gpt-4.1-mini` (mặc định cũ của agent và judge) bị OpenAI tắt ngày 14/01/2027. Chi tiết: `docs/decisions/qd1_agent_model.md`.
 - **User sim mốc (Đức duyệt 2026-12-16):** `Qwen3-235B-A22B-Instruct-2507`, FP8, `deepinfra/Qwen/Qwen3-235B-A22B-Instruct-2507`, chốt cứng provider, temperature 0.0, top_p 1.0. Dự phòng Parasail → Bedrock → tự host vLLM. Không trộn provider trong một điều kiện. litellm 1.82.6 ghi giá Qwen cũ, phải `register_model` giá thật. Vertex MaaS, Together serverless, Alibaba đã gỡ Instruct-2507. Chi tiết: `docs/decisions/user_sim_qwen_route.md`.
 - **Cổng vốn (Đức duyệt 2026-12-16):** xin vốn sớm, chi tiền muộn. Mọi khoản chi thật (API trả phí, host trả phí, thù lao) chỉ sau cổng vốn nv5 trên Bảng việc. Ba ngoại lệ: pl0 (sim, trần 3 USD), pl2 (pilot nhỏ, trần khoảng 5 USD), sim2q (phần Qwen của RQ1, sim, trần 2 USD).
