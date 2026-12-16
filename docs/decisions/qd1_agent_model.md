@@ -1,6 +1,7 @@
-# Chọn agent model cho pilot SEATauBench tiếng Việt (retail + airline)
+# QD1: Chọn agent model + judge cho SEATauBench tiếng Việt (retail + airline)
 
-Trạng thái: **ĐỀ XUẤT, chờ Đức duyệt.** Chỉ là phân tích. Không sửa code, không gọi API thật, không dùng người tham gia.
+Trạng thái: **ĐÃ DUYỆT (Đức, 2026-12-16), trên giấy, chưa chi tiền.** Model cuối cùng phải qua cổng pilot ở §4. Nạp tiền theo cổng vốn nv5.
+Kết quả chốt nằm ở §6. Tài liệu này chỉ phân tích: không sửa code, không gọi API thật, không dùng người tham gia.
 Ngày tra cứu: 2026-12-15 (giá và giới hạn có thể đổi, phải kiểm lại trước khi nạp tiền).
 
 ## 1. Cách tôi tư duy
@@ -109,6 +110,32 @@ phiên bản litellm; commit SEATauBench `312f3e6`; `TAU2_DATA_DIR`; system prom
 5. **Đạo đức/dữ liệu (báo Quỳnh):** lời nhắn của người tham gia được gửi tới nhà cung cấp API ở Mỹ. Consent phải nêu điều này
    và chính sách lưu giữ dữ liệu của nhà cung cấp. Loại phương án định tuyến qua provider không xác định (DeepSeek qua OpenRouter).
 
+## 6. Quyết định đã chốt (Đức duyệt 2026-12-16)
+
+| Hạng mục | Chốt | Ghi chú |
+|---|---|---|
+| Agent chính | `anthropic/claude-haiku-5-5` | Không gửi `temperature` (gửi giá trị khác mặc định thì lỗi 400). Tắt thinking (`thinking: {type: "disabled"}`, chỉ hợp lệ ở effort `high` trở xuống). Cấu hình này đóng băng cho cả sim lẫn real. |
+| Agent dự phòng | `gpt-6-luna` | `reasoning_effort="none"` (bắt buộc để gọi tool qua Chat Completions), không gửi `temperature`. |
+| Dự phòng cuối | `gpt-5.4-mini` | Chỉ dùng nếu cả hai model trên không chạy được với litellm mà SEATauBench pin. |
+| Judge NL_ASSERTION | `gpt-6-luna` (khác họ với agent Haiku) | Nếu cổng pilot đổi agent sang GPT-6 Luna thì judge đổi sang `claude-haiku-5-5`, để judge luôn khác họ với agent. Chấm sim và real **một lần, cùng judge**, lưu nguyên văn output. Kiểm judge bằng 2 người chấm trên khoảng 50 run tiếng Việt (Cohen's κ) trước khi dùng kết quả. |
+| Cổng pilot | Haiku 5.5 vs GPT-6 Luna, 20 task × 1 trial, user sim Qwen3-235B-A22B, `--lang-id vi`, không người thật | Tiêu chí ở §4. Cần Đức duyệt API key và khoản chi (dưới 3 USD). Cổng này cũng kiểm judge GPT-6 Luna chạy được qua `score_runs.py` (tham số, JSON output, có ghi `cost`). |
+
+**Kiểm litellm cho judge.** litellm 1.82.6 (bản cao nhất SEATauBench cho phép) cũng **không có** `gpt-6-luna` trong bảng giá đóng gói [Chắc chắn]. Hướng xử lý (làm ở việc cổng pilot): thử gọi được không; nếu được thì đăng ký giá bằng `litellm.register_model` để `cost` không bị None; nếu không thì nâng litellm trong môi trường của nhóm và ghi phiên bản vào log tái lập. Việc này **phải giống hệt** giữa sim và real.
+
+**Ngân sách (agent + judge), có dòng dự phòng 20%** (tỉ giá 25.500 đồng/USD, như `sim/cost_estimator.py`):
+
+| Kịch bản | USD | + 20% dự phòng | Triệu đồng |
+|---|---|---|---|
+| Haiku 5.5, sim chạy 1 điều kiện hướng dẫn (400 phiên), mức "cao" | 12,5 + 10,2 + 1 judge ≈ 24 | ≈ 29 | ≈ 0,74 |
+| Haiku 5.5, sim chạy 3 điều kiện (có dấu / không dấu / mặc định, 1.200 phiên) | 12,5 + 30,6 + 2 ≈ 45 | ≈ 54 | ≈ 1,38 |
+| Rơi xuống dự phòng cuối GPT-5.4 mini, 3 điều kiện | 62 + 150 + 2 ≈ 214 | ≈ 257 | ≈ 6,6 |
+
+Mọi kịch bản đều nằm trong ngân sách khoảng 15,7 triệu đồng. Riêng kịch bản GPT-5.4 mini chiếm khoảng 40%, nên sẽ ép phần thù lao. Chưa tính user simulator (phần của Hưng).
+
+**Credit nghiên cứu (cho nv3).** OpenAI Researcher Access Program: tới 10.000 USD credit API, hạn 12 tháng, xét vào tháng 4, 8 và 12; cần người có affiliation học thuật, nên GVHD đứng tên ([FAQ](https://help.openai.com/en/articles/10139500-researcher-access-program-faq)). Anthropic AI for Science: tới 20.000 USD credit trong 6 tháng, nhưng nghiêng về khoa học sự sống, và trang không nói rõ đề tài đánh giá NLP có hợp lệ không ([trang chương trình](https://support.claude.com/en/articles/11199177-anthropic-s-ai-for-science-program)). [Khá chắc, nên kiểm tra trước khi nộp]. Vì tổng chi API chỉ vài chục USD, credit không phải yếu tố chọn model.
+
+QUYẾT ĐỊNH: agent = `claude-haiku-5-5` (không gửi temperature, tắt thinking; dự phòng `gpt-6-luna` với reasoning_effort=none, cuối cùng `gpt-5.4-mini`), judge = `gpt-6-luna` (luôn khác họ với agent), chốt model cuối sau cổng pilot sim tiếng Việt; cấu hình đóng băng giống hệt giữa sim và real.
+
 ## Nguồn (tra 2026-12-13 đến 2026-12-15)
 - OpenAI pricing: https://developers.openai.com/api/docs/pricing
 - OpenAI GPT-6 Luna: https://developers.openai.com/api/docs/models/gpt-6-luna
@@ -119,4 +146,6 @@ phiên bản litellm; commit SEATauBench `312f3e6`; `TAU2_DATA_DIR`; system prom
 - Gemini API rate limits: https://ai.google.dev/gemini-api/docs/rate-limits
 - OpenRouter DeepSeek V3.2: https://openrouter.ai/deepseek/deepseek-v3.2/pricing
 - OpenRouter τ²-Bench airline leaderboard: https://openrouter.ai/benchmarks/tau2-bench-airline
+- OpenAI Researcher Access Program FAQ: https://help.openai.com/en/articles/10139500-researcher-access-program-faq
+- Anthropic AI for Science: https://support.claude.com/en/articles/11199177-anthropic-s-ai-for-science-program
 - SEATauBench pyproject (pin litellm): https://github.com/SEACrowd/SEATauBench/blob/312f3e6eb87c94ad2554a74cc4f4b96baa6f89f9/pyproject.toml

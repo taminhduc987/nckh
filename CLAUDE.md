@@ -79,9 +79,10 @@ NCKH_DEMO=1 SEATAU_DIR=$PWD uvicorn main:app --app-dir <repo>/app --workers 1 --
 - UI v2 (commit `0b9521c`) là **bản ứng viên để đóng băng** trước pilot. Không đổi UI trong lúc thu dữ liệu, vì sẽ thành confound.
 - Gán kiểu gõ **trong-chủ-thể** (`NCKH_TYPING_MODE=assigned`, ABBA/BAAB): mới là **đề xuất, Đức chưa chốt**.
 - Consent hiện là bản nháp `v0.1-draft`.
+- **Agent + judge (Đức duyệt 2026-12-16, trên giấy):** agent `claude-haiku-5-5` (không gửi temperature, tắt thinking), dự phòng `gpt-6-luna` (`reasoning_effort=none`), cuối cùng `gpt-5.4-mini`. Judge `gpt-6-luna`, luôn khác họ với agent. Model cuối chốt sau cổng pilot sim tiếng Việt. litellm mà SEATauBench pin (<1.82.7) chưa biết Haiku 5.5/GPT-6 Luna, phải kiểm ở cổng pilot. `gpt-4.1-mini` (mặc định cũ của agent và judge) bị OpenAI tắt ngày 14/01/2027. Chi tiết: `docs/decisions/qd1_agent_model.md`.
 
 ## 7. Việc còn mở
-- Chọn agent model.
+- Cổng pilot agent (Haiku 5.5 vs GPT-6 Luna, sim, không người thật) + kiểm litellm; sau đó mới đổi `NCKH_AGENT_LLM`/`NCKH_JUDGE_LLM` trong `render.yaml` và config `sim/`, `analysis/`.
 - Consent chính thức và IRB/chấp thuận đạo đức (hỏi GVHD).
 - Việt hóa: retail + airline đã có script (overlay, chưa bật trên web), chờ Đức duyệt quy ước tên và cách xử lý tra cứu tên không dấu.
 - Duyệt `task_plan.json` đề xuất (5/20 task là kiểu "agent phải từ chối/không ghi DB": agent thụ động vẫn đạt DB reward).
