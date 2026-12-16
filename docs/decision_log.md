@@ -37,6 +37,7 @@ Bảng "Đề xuất, chưa chốt" giữ những thứ đang dùng tạm, để
 
 | Từ ngày | Đề xuất | Chờ ai | Ghi chú |
 | --- | --- | --- | --- |
+| 2026-12-16 | **DD3**: DMP hai tầng: DB có mã tham gia xóa chậm nhất 6 tháng sau đợt thu; bản ẩn danh giữ 5 năm sau công bố; mặc định chia sẻ có kiểm soát, công bố công khai (CC BY-NC 4.0, cấm huấn luyện LLM) chỉ với người đồng ý riêng; sổ thù lao tách khỏi hệ thống. 7 khoảng trống code G1–G7 giao Đức (ưu tiên G1 bình luận chưa lọc PII, G2 không còn dấu vết session đã rút, G4 access log có IP) trước pl2. | Quỳnh, Đức duyệt; GVHD (hồ sơ DD2) | `docs/ethics/data_management_plan.md` |
 | 2026-12-16 | **DD1**: consent v1.0 (1 trang + tóm tắt 5 dòng trên web), `NCKH_CONSENT_VERSION=v1.0-draft` tới khi GVHD duyệt; nêu cả dịch vụ AI trả lời lẫn dịch vụ chấm điểm ở nước ngoài; bỏ lời hứa tuyệt đối "không thu IP" (log của nhà cung cấp máy chủ); thêm ô tùy chọn chia sẻ dữ liệu công khai (cần sửa `app/`). | GVHD duyệt, Quỳnh chịu trách nhiệm, Đức sửa web | `docs/ethics/consent_v1.0.md` |
 | 2026-12-16 | **PP2**: hạn EMNLP 2027 **chưa công bố** (aclrollingreview.org/dates chỉ có kỳ 04/01/2027 cho ACL 2027); giữ mốc ước tính cuối 5/2027 theo tiền lệ EMNLP 2026 (kỳ ARR 25/05/2026). Không nhắm ACL 2027 vì chưa có dữ liệu người thật. Khung paper ACL ở `paper/`; nơi viết chính (repo hay Overleaf) chờ Đức chốt. | Đức (nơi viết), Trang (tra lại hạn khi công bố) | `paper/README.md` |
 | 2026-12-15 | RQ2–RQ5 và giả thuyết confirmatory H1–H3 như trong đề cương | Nhóm, GVHD | RQ1 và RQ6 đã chốt |
