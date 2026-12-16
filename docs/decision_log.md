@@ -37,6 +37,7 @@ Bảng "Đề xuất, chưa chốt" giữ những thứ đang dùng tạm, để
 
 | Từ ngày | Đề xuất | Chờ ai | Ghi chú |
 | --- | --- | --- | --- |
+| 2026-12-16 | **PP2**: hạn EMNLP 2027 **chưa công bố** (aclrollingreview.org/dates chỉ có kỳ 04/01/2027 cho ACL 2027); giữ mốc ước tính cuối 5/2027 theo tiền lệ EMNLP 2026 (kỳ ARR 25/05/2026). Không nhắm ACL 2027 vì chưa có dữ liệu người thật. Khung paper ACL ở `paper/`; nơi viết chính (repo hay Overleaf) chờ Đức chốt. | Đức (nơi viết), Trang (tra lại hạn khi công bố) | `paper/README.md` |
 | 2026-12-15 | RQ2–RQ5 và giả thuyết confirmatory H1–H3 như trong đề cương | Nhóm, GVHD | RQ1 và RQ6 đã chốt |
 | 2026-12-08 | Danh sách 20 task (12 retail, 8 airline) + task luyện tập retail/73, gồm 5 task kiểu "agent phải từ chối" | Đức | `app/task_plan.json` |
 | 2026-12-08 | Gán kiểu gõ trong-chủ-thể (`NCKH_TYPING_MODE=assigned`), kiểu gõ gắn với task | Đức | `app/assignment.py` |

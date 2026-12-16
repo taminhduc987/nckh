@@ -1,0 +1,29 @@
+\section{Experimental Setup}
+\label{sec:setup}
+% Sources: QD1 (agent, judge), QD2 (20 tasks), QD3 (design, power), QD4 (name lookup), WEB2/WEB4 (scoring,
+% Vietnamized overlay), SIM1/SIM2/SIM2Q (simulators), docs/data_contract.md.
+
+\subsection{Benchmark and Tasks}
+% SEATauBench @312f3e6, Vietnamese retail (114) and airline (50) tasks, `tau2 run --lang-id vi`.
+% 20 tasks (12 retail, 8 airline) + practice retail/73, seed 300 [QD2]; 5 tasks with passive_db_pass.
+% Vietnamized names/addresses overlay (TAU2_DATA_DIR), accent-insensitive name lookup (NCKH_NAME_LOOKUP=fold) [QD4, WEB4].
+\todo{Task description.}
+
+\subsection{Agent and Evaluation}
+% Agent: final model after pilot gate PL0 (candidates claude-haiku-5-5 / gpt-6-luna) [QD1, PL0].
+% Scoring offline with the original evaluator (DB, ACTION, COMMUNICATE, NL\_ASSERTION); same judge
+% (gpt-6-luna, different family from agent) and same data dir for sim and real [WEB2, TD3].
+% Metrics: task success, pass^k for simulators, sim--real gap per task, rank correlation, USI if comparable.
+\todo{Agent, judge, metrics.}
+
+\subsection{Typing Conditions}
+% Within-subject assignment: typing style bound to task, ABBA/BAAB, balanced at multiples of 10 [QD3].
+% Example (renders Vietnamese via \vi): accented \vi{tôi muốn đổi đơn hàng} vs unaccented \texttt{toi muon doi don hang}.
+Example request: accented ``\vi{tôi muốn đổi đơn hàng}'' vs.\ unaccented ``toi muon doi don hang''.
+% Manipulation check: diacritic_ratio per turn [textstats.py]; followed\_typing self-report.
+\todo{Typing manipulation and check.}
+
+\subsection{Simulated Users}
+% 4--5 families; mandatory baseline Qwen3-235B-A22B-Instruct-2507 (FP8, T=0.0, top_p=1.0, DeepInfra pinned) [SIM2Q].
+% Vietnamese simulator guideline incl. unaccented variant [SIM1]. Log model id, provider, date, seed, cost.
+\todo{Simulators.}
