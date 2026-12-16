@@ -136,6 +136,71 @@ Mọi kịch bản đều nằm trong ngân sách khoảng 15,7 triệu đồng.
 
 QUYẾT ĐỊNH: agent = `claude-haiku-5-5` (không gửi temperature, tắt thinking; dự phòng `gpt-6-luna` với reasoning_effort=none, cuối cùng `gpt-5.4-mini`), judge = `gpt-6-luna` (luôn khác họ với agent), chốt model cuối sau cổng pilot sim tiếng Việt; cấu hình đóng băng giống hệt giữa sim và real.
 
+## 7. Bảng so sánh chi tiết và cách đọc (bổ sung 2026-12-16)
+
+Mục này trải §2–§4 thành một bảng đủ tiêu chí, có thêm GPT-5.4 mini (dự phòng cuối) cho đủ 5 ứng viên. Bảng kèm điểm có trọng số để thấy lý do chọn.
+Mọi số liệu đều lấy từ các nguồn ở cuối file (tra 2026-12-13 đến 15). Ô nào là suy luận của tôi thì có ghi nhãn.
+
+### 7.1 Bảng dữ kiện
+
+| # | Tiêu chí | Claude Haiku 5.5 | GPT-6 Luna | GPT-5.4 mini | Gemini 3.6 Flash | DeepSeek V3.2 |
+|---|---|---|---|---|---|---|
+| 1 | Giá input (USD/1M token) | 0,10 (prompt >100k: 0,50) | 0,10 | 0,75 | 0,75 tới 31/12/2026; **1,50 từ 01/01/2027** | 0,26–0,28 |
+| 2 | Giá input đọc từ cache | 0,01 (phải gắn `cache_control`) | 0,01 (tự động) | 0,075 (tự động) | 0,075 → 0,15 (tự động) | 0,028–0,14 |
+| 3 | Giá output | 0,50 | 0,50 | 4,50 | 3,75 → **7,50** | 0,38–0,42 |
+| 4 | Chi phí 1 phiên agent (150k in + 3k out, không cache) | 0,017 | 0,017 | 0,126 | 0,25 (giá 2027) | 0,040 |
+| 5 | Người thật 490 phiên + sim 400 phiên, mức "cao" | ≈ 23 USD | ≈ 23 USD | ≈ 170 USD | ≈ 436 USD | ≈ 63 USD |
+| 6 | τ²-Bench airline, tiếng Anh (OpenRouter) | 72,8% | 67,3% | 65,3% | 78,0% | 73,5% |
+| 7 | Thời gian trung bình mỗi task trên leaderboard đó | 86 giây | 2,0 phút | 88 giây | 2,4 phút | 11,2 phút |
+| 8 | Ràng buộc khi gọi tool qua litellm | Không gửi `temperature` (gửi là lỗi 400); không ép `tool_choice`; nên tắt thinking | Qua Chat Completions chỉ gọi tool được khi `reasoning_effort="none"` | Không thấy ràng buộc đặc biệt [Khá chắc] | Không thấy ràng buộc đặc biệt [Khá chắc] | Không thấy ràng buộc đặc biệt [Khá chắc] |
+| 9 | litellm 1.82.6 (bản cao nhất SEATauBench cho phép) có biết model này không | Không → phải đăng ký giá hoặc nâng litellm | Không | **Có** | Không (chỉ có `gemini-3-flash-preview`) | **Có** |
+| 10 | Rate limit ở bậc thấp nhất | 4.000 RPM, 2M ITPM (token cache không bị tính) | 5.000 RPM, 2M TPM | Theo bậc tài khoản OpenAI [Khá chắc] | Không công bố số; trần chi $10 mỗi 10 phút ở Tier 1 | Tùy provider |
+| 11 | Mức "đứng yên" suốt nghiên cứu | Thế hệ mới, chưa có lịch tắt | Thế hệ mới, chưa có lịch tắt | Thế hệ cũ hơn, dễ bị tắt sớm hơn [Suy đoán] | 4 bản Flash ra liên tiếp, giá đổi ngày 01/01/2027 | OpenRouter đổi provider (khác quantization) giữa các lần gọi |
+| 12 | Dữ liệu người tham gia gửi tới | Anthropic (Mỹ) | OpenAI (Mỹ) | OpenAI (Mỹ) | Google (Mỹ) | Provider bên thứ ba chưa xác định |
+
+### 7.2 Giải thích từng tiêu chí: đo cái gì, vì sao quan trọng với đề tài này
+
+1. **Giá input, cache, output (dòng 1–3).** Agent phải đọc lại toàn bộ system prompt, tool schema và lịch sử ở *mỗi* lần gọi, nên input chiếm khoảng 98% token (150k input so với 3k output mỗi phiên). Vì vậy giá input và giá cache quyết định tổng chi phí, giá output gần như không đáng kể. Riêng Haiku 5.5 có ngưỡng 100k token *mỗi request*. Một lần gọi của ta chỉ khoảng 7–30k, nên không chạm ngưỡng này.
+2. **Chi phí/phiên và tổng (dòng 4–5).** Công thức: 150.000 × giá input + 3.000 × giá output, chia 1.000.000. Ví dụ Haiku: 0,015 + 0,0015 ≈ 0,017 USD. Tổng = số phiên × chi phí/phiên. Mức "cao" lấy giá trị lớn hơn giữa (prompt ×1,5, output ×2) và (chi phí/task trên leaderboard ×1,44 cho tiếng Việt). Đây là cận trên: có cache thì giảm khoảng 55–60%.
+3. **τ²-airline (dòng 6).** Số liệu đo trên tiếng Anh, bằng harness của OpenRouter, chạy trong 90 ngày tới 20/11/2026. Ta *không* tìm model điểm cao nhất. Ta cần model ở **vùng giữa** để tỉ lệ thành công trên 20 task tiếng Việt rơi vào khoảng 20–80%. Lý do: nếu agent quá giỏi, người thật lẫn simulator đều đạt gần 100%, nên chênh lệch sim–real bị nén về 0 (ceiling effect). Gemini 78% có rủi ro chạm trần cao hơn. Thêm nữa, `task_plan.json` được lọc theo độ khó của agent cũ (gpt-4.1, o4-mini).
+4. **Thời gian/task (dòng 7).** Đây là số đo trên leaderboard khi cả hai phía đều là máy. Với người thật, điều quan trọng là độ trễ *mỗi lượt* agent: mỗi lần phải chờ lâu thì người tham gia dễ bỏ ngang, tạo thiếu dữ liệu không ngẫu nhiên. DeepSeek 11,2 phút/task gần như loại khỏi nhánh người thật. Pilot model free trước đây (8–115 giây/lượt) đã cho thấy đúng vấn đề này.
+5. **Ràng buộc tool calling (dòng 8).** SEATauBench gọi model qua litellm, tức API kiểu Chat Completions. Ràng buộc của từng model quyết định ta *phải* đặt tham số gì. Tham số đó phải giống hệt ở sim và real, nên ghi rõ ngay từ đầu.
+6. **litellm đã pin (dòng 9).** SEATauBench yêu cầu `litellm>=1.80.15,<1.82.7`, và bản 1.82.6 ra ngày 22/03/2026. Model ra sau mốc này không có trong bảng giá của litellm, nên `cost_per_token` trả None. Khi đó trần `NCKH_BUDGET_USD` và cột `agent_cost` không hoạt động. Có hai cách sửa: đăng ký giá bằng `litellm.register_model` (vài dòng code), hoặc nâng litellm. Nâng litellm làm lệch khỏi môi trường gốc của SEATauBench, phải ghi vào phần tái lập. Đây là lý do GPT-5.4 mini được giữ làm dự phòng cuối.
+7. **Rate limit (dòng 10).** Người thật thì tối đa khoảng 8 phiên đồng thời (giới hạn RAM của Render), mỗi lượt khoảng 10–30k token, tức còn xa mọi giới hạn. Sim thì chạy song song nhiều task, mức khoảng 300k token/phút vẫn dưới 2M. Riêng Gemini Tier 1 có trần chi $10 mỗi 10 phút, có thể chặn khi chạy sim nhanh.
+8. **"Đứng yên" (dòng 11).** Đây là tiêu chí nặng nhất. Nếu model bị tắt hoặc đổi giữa đợt thu dữ liệu thì phần dữ liệu trước và sau không còn so được với nhau. `gpt-4.1-mini` bị tắt ngày 14/01/2027 là ví dụ thật. Với DeepSeek qua OpenRouter, mỗi request có thể chạy trên một provider khác nhau, nên chính agent đã thay đổi giữa các phiên.
+9. **Dữ liệu (dòng 12).** Lời nhắn của người tham gia là dữ liệu nghiên cứu. Consent phải nói rõ dữ liệu được gửi tới ai. Gửi qua provider chưa xác định thì không viết consent cho đúng được.
+
+### 7.3 Chấm điểm có trọng số
+
+Thang 1–5 cho mỗi tiêu chí (5 = tốt nhất cho đề tài). Trọng số phản ánh thứ tự ưu tiên ở §1. Điểm tổng = Σ(trọng số × điểm) / 5, tức thang 100.
+Điểm từng ô là **đánh giá của tôi** dựa trên bảng 7.1. Nó có tính chủ quan, nên mục 7.4 thử đổi trọng số để xem kết luận có đứng vững không.
+
+| Tiêu chí (trọng số) | Haiku 5.5 | GPT-6 Luna | GPT-5.4 mini | Gemini 3.6 Flash | DeepSeek V3.2 | Căn cứ cho điểm |
+|---|---|---|---|---|---|---|
+| Đứng yên / tái lập (25) | 4 | 4 | 3 | 2 | 1 | Dòng 11 |
+| Tool calling qua litellm đã pin (20) | 3 | 3 | 5 | 3 | 5 | Dòng 8–9: "3" = cần vá nhỏ, chưa kiểm; "5" = đã có sẵn |
+| Độ khó vừa, tránh trần (15) | 4 | 4 | 4 | 3 | 4 | Dòng 6: 65–74% là vùng giữa; 78% sát trần hơn |
+| Tốc độ cho người thật (15) | 5 | 4 | 5 | 3 | 1 | Dòng 7 |
+| Chi phí (10) | 5 | 5 | 3 | 2 | 4 | Dòng 5 |
+| Dữ liệu, đạo đức (10) | 4 | 4 | 4 | 4 | 1 | Dòng 12 |
+| Rate limit (5) | 5 | 5 | 5 | 3 | 3 | Dòng 10 |
+| **Tổng (thang 100)** | **82** | **79** | **81** | **55** | **53** | |
+
+### 7.4 Kiểm độ nhạy: đổi trọng số thì thứ hạng có đổi không
+
+| Kịch bản trọng số | Haiku 5.5 | GPT-6 Luna | GPT-5.4 mini | Gemini 3.6 Flash | DeepSeek V3.2 | Đứng đầu |
+|---|---|---|---|---|---|---|
+| Gốc (như 7.3) | 82 | 79 | 81 | 55 | 53 | Haiku 5.5 |
+| Coi trọng tương thích litellm (tool 30, tốc độ 10, chi phí 5) | 78 | 76 | **83** | 56 | 58 | GPT-5.4 mini |
+| Coi trọng chi phí (chi phí 20, tool 10) | **86** | 83 | 77 | 53 | 51 | Haiku 5.5 |
+| Coi trọng tốc độ (tốc độ 25, tool 10) | **86** | 81 | 81 | 55 | 51 | Haiku 5.5 |
+
+**Cách đọc.**
+- Gemini 3.6 Flash và DeepSeek V3.2 đứng cuối ở *mọi* kịch bản, nên loại hai model này là kết luận vững. [Chắc chắn với các trọng số đã thử]
+- Ba model đầu chỉ cách nhau 1–5 điểm, và thứ tự đổi khi đổi trọng số. Nghĩa là **trên giấy không phân định được ba model này.** Vì vậy quyết định đã duyệt giao việc chọn cuối cho cổng pilot pl0, dựa trên dữ liệu tiếng Việt thật.
+- Thứ hạng chủ yếu xoay quanh một câu hỏi: model đời mới (Haiku, Luna) có chạy trơn trên litellm đã pin hay không. Nếu pl0 cho thấy Haiku và Luna chạy được chỉ với vài dòng đăng ký giá, điểm tool của chúng lên 4–5 và Haiku dẫn rõ. Nếu phải nâng litellm, GPT-5.4 mini thành lựa chọn an toàn hơn.
+- Gợi ý (chưa phải quyết định): thêm GPT-5.4 mini làm nhánh thứ ba trong pl0. Chi phí tăng khoảng 2–3 USD (20 phiên × 0,126), tổng có thể vượt trần 3 USD của pl0 một chút, nên cần Đức duyệt.
+
 ## Nguồn (tra 2026-12-13 đến 2026-12-15)
 - OpenAI pricing: https://developers.openai.com/api/docs/pricing
 - OpenAI GPT-6 Luna: https://developers.openai.com/api/docs/models/gpt-6-luna
