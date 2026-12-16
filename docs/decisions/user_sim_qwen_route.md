@@ -1,6 +1,6 @@
 # Đề xuất: đường gọi user simulator mốc Qwen3-235B (RQ1, pl0)
 
-Trạng thái: **ĐỀ XUẤT, chờ Đức duyệt.** Chỉ phân tích: không sửa code, không gọi API thật, không dùng người tham gia.
+Trạng thái: **ĐÃ DUYỆT (Đức, 2026-12-16), gồm cả việc chạy sớm phần Qwen (sim2q, trần 2 USD).** Tài liệu chỉ phân tích: không sửa code, không gọi API thật, không dùng người tham gia.
 Ngày tra: 2026-12-16. Mọi trang đều đọc trực tiếp bằng trình duyệt hôm nay, không dùng bản cache. Giá và lịch gỡ model có thể đổi: kiểm lại trước khi nạp tiền.
 
 ## 1. Cách tôi tư duy
@@ -89,11 +89,11 @@ DeepInfra là nơi cuối có giá rẻ. Rủi ro lớn nhất vì vậy không 
 4. **Không trộn provider trong một điều kiện.** Nếu phải chuyển sang B, C hoặc D giữa chừng, chạy lại toàn bộ phần Qwen trên đường mới, hoặc báo cáo tách riêng.
 5. **Ghi chép:** model ID chính xác (`Qwen3-235B-A22B-Instruct-2507`), provider, quantization `fp8`, tầng, ngày, tham số, seed, commit SEATauBench, phiên bản litellm, chi phí.
 
-## 6. Thay đổi đề xuất cho Bảng việc (sau khi Đức duyệt)
+## 6. Thay đổi trên Bảng việc (đã áp dụng 2026-12-16)
 
 - **Sửa tên mốc ở mọi nơi**: "Qwen3-235B-A22B" → "**Qwen3-235B-A22B-Instruct-2507** (FP8, DeepInfra)" trong pl0, sim2, nv1, `CONTEXT.md` và khối Bối cảnh đề tài. (PR này đã sửa `CLAUDE.md` §1.)
 - **pl0**: thêm bước 0, tức là xác nhận gọi được `deepinfra/Qwen/Qwen3-235B-A22B-Instruct-2507` có tool calling và chuyển được tham số qua `tau2`, rồi đăng ký giá thật bằng `litellm.register_model`. Thêm dòng chi phí user sim (khoảng 0,1 USD) vào trần 3 USD.
-- **sim2**: tách *phần Qwen* thành việc riêng có thể chạy **ngay khi** qd2, web4, sim1 và pl0 xong, **không chờ cổng vốn nv5** (trần đề xuất 2 USD), để giảm rủi ro model bị gỡ. Các họ model user còn lại vẫn theo cổng vốn. *(Đây là ngoại lệ thứ ba trước cổng vốn, nên cần Đức quyết.)*
+- **sim2q (việc mới, Hưng)**: phần Qwen của RQ1, chạy **ngay khi** qd2, web4, sim1 và pl0 xong, **không chờ cổng vốn nv5** (trần 2 USD), để giảm rủi ro model bị gỡ. **sim2** giờ chỉ còn các họ model user khác và phụ thuộc sim2q; vẫn theo cổng vốn. Đây là ngoại lệ thứ ba trước cổng vốn (Đức duyệt 16/12), đã ghi vào quy tắc 7 của Bối cảnh đề tài.
 - **Việc mới (tùy chọn)**: "Kiểm tra đường gọi Qwen so với số SEATauBench" (§5.2), khoảng 1–3 USD, exploratory.
 - **Theo dõi**: mỗi lần trước khi chạy, kiểm `https://openrouter.ai/api/v1/models/qwen/qwen3-235b-a22b-2507/endpoints` xem DeepInfra còn không. Nếu DeepInfra báo gỡ, chạy hết phần Qwen còn lại ngay.
 - **nv1**: dòng "API sim, Qwen" khoảng 0,5–2,5 USD. Dòng dự phòng tự host khoảng 100–150 USD, chỉ chi khi không còn API.
@@ -105,4 +105,4 @@ DeepInfra là nơi cuối có giá rẻ. Rủi ro lớn nhất vì vậy không 
 - Đường `tau2` có chuyển `extra_body`/`provider`/`seed` xuống litellm không (kiểm ở pl0, không tốn tiền nếu dùng `mock_response`).
 - Chênh lệch token agent: `app/pilot.py` đo khoảng 150k prompt/phiên, còn `cost_analysis.md` của SEATauBench cho agent Qwen chỉ khoảng 19–27k/phiên. Có thể do cách cộng usage khác nhau. Nên đối chiếu ở pl0, vì con số này quyết định ngân sách agent của qd1. [Suy đoán]
 
-QUYẾT ĐỊNH (đề xuất, chờ Đức duyệt): User simulator mốc RQ1 là `Qwen3-235B-A22B-Instruct-2507` (không phải bản gốc), FP8, gọi qua DeepInfra tầng chuẩn với provider chốt cứng, temperature 0.0, top_p 1.0. Dự phòng theo thứ tự Parasail → Bedrock → tự host vLLM 4×H200 (chỉ khi không còn API, sau cổng vốn). Phần Qwen của sim2 chạy sớm ngay sau pl0, trần 2 USD.
+QUYẾT ĐỊNH (Đức duyệt 2026-12-16): User simulator mốc RQ1 là `Qwen3-235B-A22B-Instruct-2507` (không phải bản gốc), FP8, gọi qua DeepInfra tầng chuẩn với provider chốt cứng, temperature 0.0, top_p 1.0. Dự phòng theo thứ tự Parasail → Bedrock → tự host vLLM 4×H200 (chỉ khi không còn API, sau cổng vốn). Phần Qwen của sim2 chạy sớm ngay sau pl0, trần 2 USD.

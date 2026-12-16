@@ -14,6 +14,7 @@ Bảng "Đề xuất, chưa chốt" giữ những thứ đang dùng tạm, để
 
 | Ngày | Quyết định | Người quyết | Căn cứ |
 | --- | --- | --- | --- |
+| 2026-12-16 | User simulator mốc RQ1 = `Qwen3-235B-A22B-Instruct-2507` (checkpoint SEATauBench dùng, KHÔNG phải bản gốc Qwen3-235B-A22B), FP8, gọi qua DeepInfra tầng chuẩn, chốt cứng provider, temperature 0.0, top_p 1.0. Dự phòng theo thứ tự Parasail → Amazon Bedrock → tự host vLLM (chỉ khi không còn API, sau cổng vốn). Phần Qwen của RQ1 tách thành việc sim2q, chạy sớm ngay sau pl0, trần 2 USD: **ngoại lệ thứ ba trước cổng vốn nv5**. | Đức | [PR #12](https://github.com/taminhduc987/nckh/pull/12), `docs/decisions/user_sim_qwen_route.md` |
 | 2026-12-16 | Cổng pilot pl0 giữ 2 nhánh (Haiku 5.5 vs GPT-6 Luna), không thêm GPT-5.4 mini, trong trần 3 USD. Lý do: `gpt-5.4-nano` tắt 01/04/2027 nên GPT-5.4 mini rủi ro bị tắt cao hơn (điểm 81 → 76). Bảng so sánh chi tiết và kiểm lại nguồn chính thức: `docs/decisions/qd1_agent_model.md` §7. | Đức | [PR #11](https://github.com/taminhduc987/nckh/pull/11) |
 | 2026-12-16 | Agent = `claude-haiku-5-5` (không gửi temperature, tắt thinking); dự phòng `gpt-6-luna` (reasoning_effort=none), cuối cùng `gpt-5.4-mini`. Judge = `gpt-6-luna`, luôn khác họ với agent, chấm sim + real một lần cùng judge. Model cuối chốt sau cổng pilot sim tiếng Việt (không người thật, dưới 3 USD). Cấu hình đóng băng giống hệt giữa sim và real. | Đức | [PR #8](https://github.com/taminhduc987/nckh/pull/8), `docs/decisions/qd1_agent_model.md` |
 | 2026-12-16 | Xin vốn sớm, chi tiền muộn: thêm hạng mục Nguồn vốn (nv1–nv5). Mọi khoản chi thật (host trả phí, API đầy đủ, thù lao) chỉ sau cổng vốn nv5 (hạn chót khoảng 22/02/2027, có bao nhiêu vốn chạy kịch bản tương ứng). Ngoại lệ trước cổng: cổng pilot pl0 (sim, trần 3 USD) và pilot nhỏ pl2 (Đức tự bỏ tối đa khoảng 5 USD). Nguồn vốn bên ngoài (credit API, tài trợ) do Đức phụ trách. | Đức | Bảng việc, tab Lộ trình; [docs/tasks/nv5.md](tasks/nv5.md) |
@@ -25,14 +26,13 @@ Bảng "Đề xuất, chưa chốt" giữ những thứ đang dùng tạm, để
 | 2026-12-09 | Merge PR #5 (thử lại khi LLM trả 429/5xx, export schema 1.1) và PR #6 (agent staging dùng model free Nemotron). | Đức | [PR #5](https://github.com/taminhduc987/nckh/pull/5), [PR #6](https://github.com/taminhduc987/nckh/pull/6) |
 | 2026-12-08 | Merge PR #1: web thu dữ liệu dùng Postgres, admin, consent qua cấu hình, trần chi phí. | Đức | [PR #1](https://github.com/taminhduc987/nckh/pull/1) |
 | 2026-12-08 | Chấm điểm offline bằng `score_runs.py`, web để `SCORE_ONLINE=0`. Simulator và người thật phải chấm cùng judge và cùng dữ liệu task (`TAU2_DATA_DIR`). | Đức | CLAUDE.md mục 6 |
-| 2026-12-08 | Nền tảng: SEATauBench commit `312f3e6`, Python 3.12, `tau2 run --lang-id vi`, retail + airline. Mốc simulator bắt buộc: Qwen3-235B-A22B. | Nhóm | Hướng dẫn đề tài |
+| 2026-12-08 | Nền tảng: SEATauBench commit `312f3e6`, Python 3.12, `tau2 run --lang-id vi`, retail + airline. Mốc simulator bắt buộc: Qwen3-235B-A22B (chính xác là bản Instruct-2507, xem dòng 2026-12-16). | Nhóm | Hướng dẫn đề tài |
 | 2026-12-08 | Phân công thư mục repo: `app/`, `viet_gym/`, `scripts/vietnamize/` Đức; `analysis/` Cường; `sim/` Hưng; `docs/ethics/` Quỳnh. Làm qua branch + PR, không push thẳng `main`. | Đức | CLAUDE.md mục 2b |
 
 ## Đề xuất, chưa chốt
 
 | Từ ngày | Đề xuất | Chờ ai | Ghi chú |
 | --- | --- | --- | --- |
-| 2026-12-16 | User sim mốc RQ1 = `Qwen3-235B-A22B-Instruct-2507` (FP8), gọi qua DeepInfra, chốt cứng provider, temp 0.0, top_p 1.0; dự phòng Parasail → Bedrock → tự host vLLM. Phần Qwen của sim2 chạy sớm sau pl0 (trần 2 USD) | Đức | `docs/decisions/user_sim_qwen_route.md` |
 | 2026-12-15 | RQ2–RQ5 và giả thuyết confirmatory H1–H3 như trong đề cương | Nhóm, GVHD | RQ1 và RQ6 đã chốt |
 | 2026-12-08 | Danh sách 20 task (12 retail, 8 airline) + task luyện tập retail/73, gồm 5 task kiểu "agent phải từ chối" | Đức | `app/task_plan.json` |
 | 2026-12-08 | Gán kiểu gõ trong-chủ-thể (`NCKH_TYPING_MODE=assigned`), kiểu gõ gắn với task | Đức | `app/assignment.py` |

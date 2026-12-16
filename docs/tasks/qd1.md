@@ -19,7 +19,7 @@ Chốt một agent model (và tham số) dùng cố định cho cả người th
 
 ## Đầu vào
 
-Bảng giá model trên OpenRouter/nhà cung cấp; ước tính 1 phiên agent: gpt-4.1-mini khoảng $0.065, gpt-4.1 khoảng $0.33 (PR #3); ngân sách khoảng 15,7 triệu đồng. Bản so sánh 4 model có sẵn: docs/agent_model_choice.md trong PR #8. Judge mặc định gpt-4.1-mini ngừng trên OpenAI API 14/01/2027.
+Bảng giá chính thức của từng nhà cung cấp; ngân sách khoảng 15,7 triệu đồng. Kết quả: docs/decisions/qd1_agent_model.md trên main (PR #8 + #11). Chốt 16/12: pl0 giữ 2 nhánh Haiku 5.5 vs GPT-6 Luna, không thêm GPT-5.4 mini.
 
 ## Nhiệm vụ (brief)
 
@@ -34,8 +34,8 @@ Nhiệm vụ: so sánh 3–4 agent model trả phí cho pilot SEATauBench tiến
 
 | Đầu ra cần có | Lưu ở đâu (đề xuất) |
 | --- | --- |
-| Bảng so sánh agent model, có nguồn giá và ngày tra | `docs/decisions/qd1_agent_model.md (PR #8)` |
-| Dòng QUYẾT ĐỊNH: agent model + temperature + judge | `docs/decision_log.md (PR #8)` |
+| Bảng so sánh agent model (5 model), nguồn giá + ngày tra, chi phí, điểm trọng số, quyết định | `docs/decisions/qd1_agent_model.md` |
+| Dòng QUYẾT ĐỊNH: agent model + temperature + judge (16/12) | `docs/decision_log.md` |
 
 ## Tiêu chí nghiệm thu
 
