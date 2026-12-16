@@ -27,6 +27,7 @@ from tau2.runner.language import apply_language_config
 from tau2.utils.io_utils import load_file
 
 import llm_retry
+import name_lookup
 
 
 class VietUserGymEnv(UserGymEnv):
@@ -45,6 +46,8 @@ class VietUserGymEnv(UserGymEnv):
         kwargs.setdefault("max_steps", DEFAULT_MAX_STEPS)
         # 429/5xx của LLM agent: thử lại có backoff thay vì kết thúc phiên ngay (xem llm_retry.py)
         llm_retry.install()
+        # QD4: tra cứu tên không phân biệt dấu (NCKH_NAME_LOOKUP, mặc định fold); sim + chấm điểm dùng cùng chế độ
+        name_lookup.install()
         super().__init__(domain=domain, task_id=task_id, **kwargs)
         # Một RunConfig duy nhất làm nguồn sự thật, cùng kiểu với `tau2 run`
         self.run_config = TextRunConfig(

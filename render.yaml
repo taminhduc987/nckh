@@ -79,8 +79,12 @@ services:
         value: "2"
       - key: NCKH_CONSENT_VERSION
         value: staging-pilot            # không phải consent thật: chỉ nhóm nghiên cứu dùng
-      # - key: TAU2_DATA_DIR            # bật khi Đức duyệt bản Việt hóa tên/địa chỉ
-      #   value: /opt/nckh_vi_data
+      # WEB4 (16/12/2026): bật bản Việt hóa tên/địa chỉ (overlay build sẵn trong Docker) + tra cứu tên bỏ dấu (QD4).
+      # Sim (tau2_vi.py) và score_runs.py PHẢI dùng cùng TAU2_DATA_DIR và NCKH_NAME_LOOKUP. Xem docs/vietnamize_notes.md.
+      - key: TAU2_DATA_DIR
+        value: /opt/nckh_vi_data
+      - key: NCKH_NAME_LOOKUP
+        value: fold
       - key: NCKH_ADMIN_TOKEN
         generateValue: true
       - key: NCKH_SESSION_SECRET

@@ -12,6 +12,7 @@ import settings
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "viet_gym"))
 from viet_gym_env import VietUserGymEnv  # noqa: E402
+import name_lookup  # noqa: E402
 
 from tau2.user.base import STOP  # noqa: E402
 from tau2.utils.utils import DATA_DIR  # noqa: E402
@@ -77,6 +78,7 @@ def build_run_config(task_plan: dict) -> tuple[str, dict]:
         "task_plan": task_plan,
         "asset_sha256_16": assets,
         "vietnamize": _vietnamize_info(),
+        "name_lookup": name_lookup.info(),
     }
     h = hashlib.sha256(json.dumps(cfg, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
     return h, cfg

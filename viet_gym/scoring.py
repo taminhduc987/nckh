@@ -30,6 +30,11 @@ from tau2.runner.build import build_environment
 from tau2.runner.language import apply_language_config
 from tau2.user.base import STOP
 
+import name_lookup
+
+# QD4: replay/chấm dùng cùng chế độ tra cứu tên với lúc thu (NCKH_NAME_LOOKUP, mặc định fold)
+name_lookup.install()
+
 SCORER_VERSION = "nckh-scoring-1"
 UPSTREAM_JUDGE_LLM = DEFAULT_LLM_NL_ASSERTIONS
 UPSTREAM_JUDGE_ARGS = dict(DEFAULT_LLM_NL_ASSERTIONS_ARGS)
