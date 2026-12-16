@@ -4,7 +4,7 @@
 - **Người phụ trách:** Đức
 - **Hạng mục:** Web & chấm điểm
 - **Trạng thái, hạn dự kiến:** xem trên [Bảng việc](https://claude.ai/artifact/SKmyRvw4C5irYkdLPcv3kz)
-- **Cần xong trước:** QD1 (Chọn agent model trả phí cho pilot và thu thật)
+- **Cần xong trước:** NV5 (Cổng vốn: chốt ngân sách theo vốn thực có)
 
 > Đọc `docs/CONTEXT.md` trước. Làm đúng phạm vi dưới đây, xong thì báo lại theo mục "Kết quả đầu ra" và "Tiêu chí nghiệm thu".
 

@@ -20,7 +20,7 @@ Có reward cho mọi phiên thật và sim với cùng judge, cùng TAU2_DATA_DI
 
 ## Đầu vào
 
-app/score_runs.py, kết quả sim (sim2).
+app/score_runs.py, kết quả sim (sim2). Judge theo qd1: gpt-6-luna (nếu agent cuối là gpt-6-luna thì judge là claude-haiku-5-5). Kiểm judge bằng 2 người chấm trên khoảng 50 run tiếng Việt (Cohen's κ).
 
 ## Nhiệm vụ (brief)
 

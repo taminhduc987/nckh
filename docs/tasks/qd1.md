@@ -1,6 +1,6 @@
 <!-- Sinh tự động từ Bảng việc NCKH ngày 2026-12-16. Đừng sửa tay file này: sửa trên Bảng việc (https://claude.ai/artifact/SKmyRvw4C5irYkdLPcv3kz) rồi sinh lại bằng scripts/tracker/gen_repo_tasks.py. -->
 
-# QD1: Chọn agent model trả phí cho pilot và thu thật
+# QD1: Chọn agent model + judge (trên giấy, chưa chi tiền)
 - **Người phụ trách:** Đức
 - **Hạng mục:** Quyết định nền
 - **Trạng thái, hạn dự kiến:** xem trên [Bảng việc](https://claude.ai/artifact/SKmyRvw4C5irYkdLPcv3kz)
@@ -15,11 +15,11 @@ Trong thí nghiệm, 'agent' là nhân viên ảo trả lời khách. Muốn so 
 
 ## Mục tiêu
 
-Chốt một agent model (và tham số) dùng cố định cho cả người thật lẫn simulated users, để pilot hết bị 429.
+Chốt một agent model (và tham số) dùng cố định cho cả người thật lẫn simulated users, và một judge thay gpt-4.1-mini. Chưa nạp tiền: chi tiền sau cổng vốn nv5.
 
 ## Đầu vào
 
-Bảng giá model trên OpenRouter/nhà cung cấp; ước tính 1 phiên agent: gpt-4.1-mini khoảng $0.065, gpt-4.1 khoảng $0.33 (PR #3); ngân sách khoảng 15,7 triệu đồng.
+Bảng giá model trên OpenRouter/nhà cung cấp; ước tính 1 phiên agent: gpt-4.1-mini khoảng $0.065, gpt-4.1 khoảng $0.33 (PR #3); ngân sách khoảng 15,7 triệu đồng. Bản so sánh 4 model có sẵn: docs/agent_model_choice.md trong PR #8. Judge mặc định gpt-4.1-mini ngừng trên OpenAI API 14/01/2027.
 
 ## Nhiệm vụ (brief)
 
@@ -28,24 +28,24 @@ Phạm vi được sửa: không sửa code (chỉ phân tích). Nếu bạn là
 Không dùng người tham gia thật hay API key thật khi trưởng nhóm (Đức) chưa duyệt. Không hỏi và không nhận API key, mật khẩu, dữ liệu cá nhân.
 Trình bày lập luận và giả định trước kết quả, ghi rõ chỗ nào chưa chắc. Nếu có điều cần chốt, kết thúc bằng một dòng 'QUYẾT ĐỊNH đề xuất: ...' để người duyệt chép vào decision_log.
 
-Nhiệm vụ: so sánh 3–4 agent model trả phí cho pilot SEATauBench tiếng Việt (retail + airline). Với mỗi model: giá input/output hiện tại (tra web, ghi nguồn + ngày), khả năng tool calling, rate limit, chi phí ước tính cho 2 phiên pilot, 98 người × 4 task, và chạy sim RQ1 (5 model user × 20 task × 4 trial). Lưu ý agent phải giống hệt giữa sim và real. Đề xuất 1 model + phương án dự phòng.
+Nhiệm vụ: so sánh 3–4 agent model trả phí cho pilot SEATauBench tiếng Việt (retail + airline). Với mỗi model: giá input/output hiện tại (tra web, ghi nguồn + ngày), khả năng tool calling, rate limit, chi phí ước tính cho 2 phiên pilot, 98 người × 4 task, và chạy sim RQ1 (5 model user × 20 task × 4 trial). Lưu ý agent phải giống hệt giữa sim và real. Đề xuất 1 model + phương án dự phòng. Chọn thêm judge thay gpt-4.1-mini (ngừng trên OpenAI API 14/01/2027) và kiểm litellm mà SEATauBench ghim có nhận model đó không. Ưu tiên model có chương trình credit nghiên cứu (xem nv3).
 
 ## Kết quả đầu ra
 
 | Đầu ra cần có | Lưu ở đâu (đề xuất) |
 | --- | --- |
-| Bảng so sánh agent model, có nguồn giá và ngày tra | `docs/decisions/qd1_agent_model.md` |
-| Dòng QUYẾT ĐỊNH: agent model + temperature | `docs/decision_log.md` |
+| Bảng so sánh agent model, có nguồn giá và ngày tra | `docs/decisions/qd1_agent_model.md (PR #8)` |
+| Dòng QUYẾT ĐỊNH: agent model + temperature + judge | `docs/decision_log.md (PR #8)` |
 
 ## Tiêu chí nghiệm thu
 
 - [ ] Bảng so sánh có nguồn và ngày tra giá
 - [ ] Tổng chi phí ước tính nằm trong ngân sách, có dòng dự phòng 20%
-- [ ] Một dòng QUYẾT ĐỊNH: agent model = ..., temperature = ...
+- [ ] Một dòng QUYẾT ĐỊNH: agent model = ..., temperature = ..., judge = ...
 
 ## Phần con người bắt buộc làm (AI không làm thay)
 
-- Đức chốt model và chi tiền nạp tài khoản API
+- Đức chốt model + judge (chưa nạp tiền; nạp tiền sau cổng vốn nv5, trừ pilot nhỏ pl2)
 - Đức tự nhập API key trên Render dashboard (không đưa key cho AI hay lên trang này)
 
 ## Công cụ gợi ý

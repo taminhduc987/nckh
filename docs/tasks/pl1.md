@@ -1,18 +1,17 @@
 <!-- Sinh tự động từ Bảng việc NCKH ngày 2026-12-16. Đừng sửa tay file này: sửa trên Bảng việc (https://claude.ai/artifact/SKmyRvw4C5irYkdLPcv3kz) rồi sinh lại bằng scripts/tracker/gen_repo_tasks.py. -->
 
-# PL1: Pilot 2 phiên agent thật qua staging
+# PL1: Pilot đường ống qua staging bằng model free
 - **Người phụ trách:** Đức
 - **Hạng mục:** Pilot
 - **Trạng thái, hạn dự kiến:** xem trên [Bảng việc](https://claude.ai/artifact/SKmyRvw4C5irYkdLPcv3kz)
-- **Cần xong trước:** QD1 (Chọn agent model trả phí cho pilot và thu thật)
 
 > Đọc `docs/CONTEXT.md` trước. Làm đúng phạm vi dưới đây, xong thì báo lại theo mục "Kết quả đầu ra" và "Tiêu chí nghiệm thu".
 
 ## Việc này là gì
 
-Chạy thử 2 phiên trên web với AI thật (chưa có người thật) để xem toàn bộ quy trình chạy được không.
+Chạy thử trên web với AI miễn phí (chưa có người thật) để xem toàn bộ quy trình chạy được không. Đã xong 9/12.
 
-Pilot là buổi diễn tập. Bắt lỗi ở đây rẻ hơn nhiều so với phát hiện khi đã có 98 người tham gia. Hiện bị chặn vì model miễn phí báo lỗi 429.
+Pilot là buổi diễn tập. Bắt lỗi ở đây rẻ hơn nhiều so với phát hiện khi đã có 98 người tham gia. Kết quả: quy trình chạy trọn, nhưng model miễn phí quá chậm (8–115 giây/lượt) để dùng với người thật.
 
 ## Mục tiêu
 
