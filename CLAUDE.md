@@ -7,7 +7,7 @@
 - Câu hỏi lõi: LLM-simulated users có dự đoán đúng hiệu năng của tool-using agent khi gặp người dùng Việt thật không? Sai lệch ở đâu, lớn cỡ nào?
 - Trục chính: **kiểu gõ có dấu / không dấu**. Trục phụ: phương ngữ. Cần ≥40 người mỗi nhóm để kết luận chắc.
 - Nền tảng: **SEATauBench** (fork τ²-Bench, MIT), commit `312f3e6eb87c94ad2554a74cc4f4b96baa6f89f9`, miền retail (114 task) và airline (50 task), `tau2 run --lang-id vi`. **Python 3.12** (3.13 thiếu `audioop`).
-- RQ1: 4–5 họ model đóng vai user. Mốc bắt buộc là Qwen3-235B-A22B, vì SEATauBench dùng model này.
+- RQ1: 4–5 họ model đóng vai user. Mốc bắt buộc là **Qwen3-235B-A22B-Instruct-2507** (checkpoint 07/2025, non-thinking; KHÔNG phải bản gốc Qwen3-235B-A22B), vì SEATauBench dùng đúng bản này (FP8, temperature 0.0). Đường gọi đề xuất: `docs/decisions/user_sim_qwen_route.md`.
 - Phần nhóm tự code: (a) web wrapper quanh `UserGymEnv` (repo này); (b) hướng dẫn user simulator tiếng Việt theo mẫu τ-bench-LILT; (c) script Việt hóa tên/địa chỉ DB và 18–24 task; (d) phân tích thống kê; (e) improved simulator (RQ6).
 - Ngân sách ước tính khoảng 15,7 triệu đồng (API, thù lao khoảng 98 người, máy chủ).
 
@@ -82,6 +82,7 @@ NCKH_DEMO=1 SEATAU_DIR=$PWD uvicorn main:app --app-dir <repo>/app --workers 1 --
 - **Agent + judge (Đức duyệt 2026-12-16, trên giấy):** agent `claude-haiku-5-5` (không gửi temperature, tắt thinking), dự phòng `gpt-6-luna` (`reasoning_effort=none`), cuối cùng `gpt-5.4-mini`. Judge `gpt-6-luna`, luôn khác họ với agent. Model cuối chốt sau cổng pilot sim tiếng Việt. litellm mà SEATauBench pin (<1.82.7) chưa biết Haiku 5.5/GPT-6 Luna, phải kiểm ở cổng pilot. `gpt-4.1-mini` (mặc định cũ của agent và judge) bị OpenAI tắt ngày 14/01/2027. Chi tiết: `docs/decisions/qd1_agent_model.md`.
 
 ## 7. Việc còn mở
+- Duyệt đường gọi user sim Qwen3-Instruct-2507 (đề xuất DeepInfra FP8; Vertex, Together, Alibaba đã gỡ): `docs/decisions/user_sim_qwen_route.md`.
 - Cổng pilot agent (Haiku 5.5 vs GPT-6 Luna, sim, không người thật) + kiểm litellm; sau đó mới đổi `NCKH_AGENT_LLM`/`NCKH_JUDGE_LLM` trong `render.yaml` và config `sim/`, `analysis/`.
 - Consent chính thức và IRB/chấp thuận đạo đức (hỏi GVHD).
 - Việt hóa: retail + airline đã có script (overlay, chưa bật trên web), chờ Đức duyệt quy ước tên và cách xử lý tra cứu tên không dấu.

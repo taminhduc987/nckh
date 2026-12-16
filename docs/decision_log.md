@@ -32,6 +32,7 @@ Bảng "Đề xuất, chưa chốt" giữ những thứ đang dùng tạm, để
 
 | Từ ngày | Đề xuất | Chờ ai | Ghi chú |
 | --- | --- | --- | --- |
+| 2026-12-16 | User sim mốc RQ1 = `Qwen3-235B-A22B-Instruct-2507` (FP8), gọi qua DeepInfra, chốt cứng provider, temp 0.0, top_p 1.0; dự phòng Parasail → Bedrock → tự host vLLM. Phần Qwen của sim2 chạy sớm sau pl0 (trần 2 USD) | Đức | `docs/decisions/user_sim_qwen_route.md` |
 | 2026-12-15 | RQ2–RQ5 và giả thuyết confirmatory H1–H3 như trong đề cương | Nhóm, GVHD | RQ1 và RQ6 đã chốt |
 | 2026-12-08 | Danh sách 20 task (12 retail, 8 airline) + task luyện tập retail/73, gồm 5 task kiểu "agent phải từ chối" | Đức | `app/task_plan.json` |
 | 2026-12-08 | Gán kiểu gõ trong-chủ-thể (`NCKH_TYPING_MODE=assigned`), kiểu gõ gắn với task | Đức | `app/assignment.py` |
