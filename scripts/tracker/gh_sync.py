@@ -169,7 +169,14 @@ def main():
         if d["data"].get("source") == "github" and did not in seen:
             ops.append({"op": "delete", "path": f"docs/{did}", "ifVersion": d["version"]})
 
-    # 5) Dấu thời gian đồng bộ (meta/ghsync, trang hiển thị ở đầu tab Tài liệu)
+    # 5) Ghi nhật ký (activity) khi có thay đổi thật, để tab Nhật ký thấy mọi lần ghi của máy
+    nset = sum(1 for o in ops if o["op"] == "set"); nupd = sum(1 for o in ops if o["op"] == "update"); ndel = sum(1 for o in ops if o["op"] == "delete")
+    if ops:
+        ops.append({"op": "set", "path": "activity/ghsync-" + now.replace(":", "").replace("-", ""), "data": {
+            "at": now, "member": "", "actor": "Đồng bộ GitHub (tự động)", "task": "",
+            "text": f"cập nhật tab Tài liệu từ GitHub: {nset} mục mới, {nupd} mục sửa, {ndel} mục xóa (commit {head['sha'][:7]})"}})
+
+    # 6) Dấu thời gian đồng bộ (meta/ghsync, trang hiển thị ở đầu tab Tài liệu)
     mv = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() and sys.argv[2] != "0" else None
     ops.append({"op": "merge", "path": "meta/ghsync", **({"ifVersion": mv} if mv else {}), "data": {
         "at": now, "commit": head["sha"][:7], "commitDate": head["commit"]["committer"]["date"][:10],
