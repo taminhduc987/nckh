@@ -2,7 +2,7 @@
 
 Trạng thái: **ĐÃ DUYỆT (Đức, 2026-12-16), trên giấy, chưa chi tiền.** Model cuối cùng phải qua cổng pilot ở §4. Nạp tiền theo cổng vốn nv5.
 Kết quả chốt nằm ở §6. Tài liệu này chỉ phân tích: không sửa code, không gọi API thật, không dùng người tham gia.
-Ngày tra cứu: 2026-12-15 (giá và giới hạn có thể đổi, phải kiểm lại trước khi nạp tiền).
+Ngày tra cứu: 2026-12-13 đến 2026-12-16; một phần là bản cache, đã kiểm lại trực tiếp ở §7.5 (giá và giới hạn có thể đổi, phải kiểm lại trước khi nạp tiền).
 
 ## 1. Cách tôi tư duy
 
@@ -201,7 +201,24 @@ Thang 1–5 cho mỗi tiêu chí (5 = tốt nhất cho đề tài). Trọng số
 - Thứ hạng chủ yếu xoay quanh một câu hỏi: model đời mới (Haiku, Luna) có chạy trơn trên litellm đã pin hay không. Nếu pl0 cho thấy Haiku và Luna chạy được chỉ với vài dòng đăng ký giá, điểm tool của chúng lên 4–5 và Haiku dẫn rõ. Nếu phải nâng litellm, GPT-5.4 mini thành lựa chọn an toàn hơn.
 - Gợi ý (chưa phải quyết định): thêm GPT-5.4 mini làm nhánh thứ ba trong pl0. Chi phí tăng khoảng 2–3 USD (20 phiên × 0,126), tổng có thể vượt trần 3 USD của pl0 một chút, nên cần Đức duyệt.
 
-## Nguồn (tra 2026-12-13 đến 2026-12-15)
+### 7.5 Kiểm lại nguồn chính thức (2026-12-16, đọc trực tiếp bằng trình duyệt)
+
+Lần tra đầu dùng công cụ fetch phía server. Một số trang khi đó trả về bản cache ngày 13–14/12, có trang là bản 02/11. Hai giá còn lấy từ trang không chính thức. Lần này tôi mở lại trực tiếp các trang chính thức.
+
+| Thông tin | Trang chính thức | Lần tra đầu | Kiểm lại 16/12 | Ảnh hưởng tới kết luận |
+|---|---|---|---|---|
+| Giá GPT-6 Luna | [OpenAI pricing](https://developers.openai.com/api/docs/pricing) | Bản cache 14/12 | **Khớp**: 0,10 / 0,50, cache 0,01. Mới thấy thêm: OpenAI tính phí *ghi* cache (0,125 cho loại 30 phút) | Không đổi |
+| Ngày tắt gpt-4.1-mini | [OpenAI deprecations](https://developers.openai.com/api/docs/deprecations) | Bản cache 14/12 | **Khớp**: 14/01/2027, model thay thế gợi ý là `gpt-6-luna`. Mới thấy: **`gpt-5.4-nano` tắt 01/04/2027**; `gpt-5.4-mini` chưa có lịch tắt. Model GA được báo trước ít nhất 6 tháng | GPT-5.4 mini rủi ro "đứng yên" cao hơn: model cùng đời đã có lịch tắt |
+| Giá Claude Haiku 5.5 | [Anthropic pricing](https://platform.claude.com/docs/about-claude/pricing) | Đọc trực tiếp 15/12 | Không cần đọc lại | Không đổi |
+| Giá Gemini 3.6 Flash | [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing) (lần đầu dùng trang Vertex AI) | Giá Vertex | **Khớp**: 0,75 / 3,75 tới 31/12/2026, rồi 1,50 / 7,50. Trang ghi 3.6 Flash là "previous generation"; đã có Gemini 4 (Hydrogen 1,50 / 7,50) | Củng cố lý do loại: model đã thành đời cũ |
+| Giá DeepSeek | [DeepSeek Models & Pricing](https://api-docs.deepseek.com/quick_start/pricing/) (lần đầu dùng OpenRouter) | **Không chính thức** | API chính thức **không còn phục vụ V3.2**. Hiện có `deepseek-flash` = V4.1-Flash-1214: 0,15 / 0,60 giờ thấp điểm, **gấp đôi giờ cao điểm** (01–04h và 06–10h UTC, tức 8–11h và 13–17h giờ Việt Nam) | Củng cố lý do loại: model đổi bản liên tục, giá đổi theo giờ (đúng giờ người tham gia làm bài) |
+| Rate limit Gemini | ai.google.dev rate-limits | Bản cache 02/11 | Chưa đọc lại (Gemini đã bị loại) | Không đổi |
+| Giá GPT-5.4 mini | OpenAI pricing | Bản cache 14/12 | Trang hiện chỉ hiện GPT-6 ở bảng chính; giá 0,75 / 4,50 vẫn lấy từ bản cache | Cần kiểm lại nếu phải dùng dự phòng cuối |
+| Điểm τ²-airline | Leaderboard OpenRouter (bên thứ ba) | Bản cache 14/12 | Không có nguồn chính thức tương đương | Chỉ dùng để tham khảo, quyết định cuối ở pl0 |
+
+**Kết luận sau khi kiểm lại:** quyết định §6 giữ nguyên. Thay đổi duy nhất là GPT-5.4 mini có rủi ro "đứng yên" cao hơn, vì `gpt-5.4-nano` tắt 01/04/2027. Nếu hạ điểm "đứng yên" của nó từ 3 xuống 2, tổng điểm gốc còn 76, và Haiku 5.5 (82) dẫn rõ hơn.
+
+## Nguồn (tra 2026-12-13 đến 2026-12-16; xem 7.5 về bản cache và lần kiểm lại)
 - OpenAI pricing: https://developers.openai.com/api/docs/pricing
 - OpenAI GPT-6 Luna: https://developers.openai.com/api/docs/models/gpt-6-luna
 - OpenAI deprecations: https://developers.openai.com/api/docs/deprecations
@@ -209,7 +226,9 @@ Thang 1–5 cho mỗi tiêu chí (5 = tốt nhất cho đề tài). Trọng số
 - Anthropic rate limits: https://platform.claude.com/docs/en/api/rate-limits
 - Google Vertex AI pricing: https://cloud.google.com/vertex-ai/generative-ai/pricing
 - Gemini API rate limits: https://ai.google.dev/gemini-api/docs/rate-limits
-- OpenRouter DeepSeek V3.2: https://openrouter.ai/deepseek/deepseek-v3.2/pricing
+- OpenRouter DeepSeek V3.2: https://openrouter.ai/deepseek/deepseek-v3.2/pricing (không chính thức)
+- DeepSeek Models & Pricing (chính thức): https://api-docs.deepseek.com/quick_start/pricing/
+- Gemini API pricing (chính thức, AI Studio): https://ai.google.dev/gemini-api/docs/pricing
 - OpenRouter τ²-Bench airline leaderboard: https://openrouter.ai/benchmarks/tau2-bench-airline
 - OpenAI Researcher Access Program FAQ: https://help.openai.com/en/articles/10139500-researcher-access-program-faq
 - Anthropic AI for Science: https://support.claude.com/en/articles/11199177-anthropic-s-ai-for-science-program
