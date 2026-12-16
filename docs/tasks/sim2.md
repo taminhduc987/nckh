@@ -4,7 +4,7 @@
 - **Người phụ trách:** Hưng
 - **Hạng mục:** Simulated users
 - **Trạng thái, hạn dự kiến:** xem trên [Bảng việc](https://claude.ai/artifact/SKmyRvw4C5irYkdLPcv3kz)
-- **Cần xong trước:** SIM1 (Hướng dẫn user simulator tiếng Việt (b)); QD1 (Chọn agent model trả phí cho pilot và thu thật); QD2 (Duyệt danh sách 20 task (task_plan.json)); WEB4 (Bật Việt hóa (TAU2_DATA_DIR) trên staging)
+- **Cần xong trước:** SIM1 (Hướng dẫn user simulator tiếng Việt (b)); QD1 (Chọn agent model + judge (trên giấy, chưa chi tiền)); QD2 (Duyệt danh sách 20 task (task_plan.json)); WEB4 (Bật Việt hóa (TAU2_DATA_DIR) trên staging); NV5 (Cổng vốn: chốt ngân sách theo vốn thực có)
 
 > Đọc `docs/CONTEXT.md` trước. Làm đúng phạm vi dưới đây, xong thì báo lại theo mục "Kết quả đầu ra" và "Tiêu chí nghiệm thu".
 

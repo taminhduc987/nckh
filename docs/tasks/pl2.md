@@ -4,7 +4,7 @@
 - **Người phụ trách:** Quỳnh
 - **Hạng mục:** Pilot
 - **Trạng thái, hạn dự kiến:** xem trên [Bảng việc](https://claude.ai/artifact/SKmyRvw4C5irYkdLPcv3kz)
-- **Cần xong trước:** PL1 (Pilot 2 phiên agent thật qua staging); DD1 (Soạn consent chính thức v1.0)
+- **Cần xong trước:** PL1 (Pilot đường ống qua staging bằng model free); DD1 (Soạn consent chính thức v1.0); QD1 (Chọn agent model + judge (trên giấy, chưa chi tiền))
 
 > Đọc `docs/CONTEXT.md` trước. Làm đúng phạm vi dưới đây, xong thì báo lại theo mục "Kết quả đầu ra" và "Tiêu chí nghiệm thu".
 
@@ -20,7 +20,7 @@ Bắt lỗi luồng, đo thời gian, xem hướng dẫn kiểu gõ có dễ hi�
 
 ## Đầu vào
 
-Staging chạy agent thật (pl1), consent (dd1) hoặc consent nội bộ cho thành viên nhóm.
+Staging (pl1), agent model đã chọn (qd1), consent (dd1) hoặc consent nội bộ cho thành viên nhóm. Ngoại lệ trước cổng vốn: Đức tự bỏ tối đa khoảng $5 tiền API cho pilot này (1 phiên khoảng $0.065 với gpt-4.1-mini).
 
 ## Nhiệm vụ (brief)
 
@@ -48,6 +48,7 @@ Nhiệm vụ: soạn kịch bản pilot: ai tham gia (ưu tiên thành viên nh�
 
 - Quỳnh điều phối người pilot trực tiếp
 - Người tham gia đồng ý trước
+- Đức duyệt chi phí (trần $5), tự nhập key
 
 ## Công cụ gợi ý
 

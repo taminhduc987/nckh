@@ -4,7 +4,7 @@
 - **Người phụ trách:** Đức
 - **Hạng mục:** Web & chấm điểm
 - **Trạng thái, hạn dự kiến:** xem trên [Bảng việc](https://claude.ai/artifact/SKmyRvw4C5irYkdLPcv3kz)
-- **Cần xong trước:** PL2 (Pilot người thật nhỏ (3–5 người)); DD1 (Soạn consent chính thức v1.0); WEB4 (Bật Việt hóa (TAU2_DATA_DIR) trên staging)
+- **Cần xong trước:** PL2 (Pilot người thật nhỏ (3–5 người)); DD1 (Soạn consent chính thức v1.0); WEB4 (Bật Việt hóa (TAU2_DATA_DIR) trên staging); NV5 (Cổng vốn: chốt ngân sách theo vốn thực có)
 
 > Đọc `docs/CONTEXT.md` trước. Làm đúng phạm vi dưới đây, xong thì báo lại theo mục "Kết quả đầu ra" và "Tiêu chí nghiệm thu".
 
