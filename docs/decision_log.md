@@ -14,6 +14,7 @@ Bảng "Đề xuất, chưa chốt" giữ những thứ đang dùng tạm, để
 
 | Ngày | Quyết định | Người quyết | Căn cứ |
 | --- | --- | --- | --- |
+| 2026-12-16 | Agent = `claude-haiku-5-5` (không gửi temperature, tắt thinking); dự phòng `gpt-6-luna` (reasoning_effort=none), cuối cùng `gpt-5.4-mini`. Judge = `gpt-6-luna`, luôn khác họ với agent, chấm sim + real một lần cùng judge. Model cuối chốt sau cổng pilot sim tiếng Việt (không người thật, dưới 3 USD). Cấu hình đóng băng giống hệt giữa sim và real. | Đức | [PR #8](https://github.com/taminhduc987/nckh/pull/8), `docs/decisions/qd1_agent_model.md` |
 | 2026-12-16 | Xin vốn sớm, chi tiền muộn: thêm hạng mục Nguồn vốn (nv1–nv5). Mọi khoản chi thật (host trả phí, API đầy đủ, thù lao) chỉ sau cổng vốn nv5 (hạn chót khoảng 22/02/2027, có bao nhiêu vốn chạy kịch bản tương ứng). Ngoại lệ trước cổng: cổng pilot pl0 (sim, trần 3 USD) và pilot nhỏ pl2 (Đức tự bỏ tối đa khoảng 5 USD). Nguồn vốn bên ngoài (credit API, tài trợ) do Đức phụ trách. | Đức | Bảng việc, tab Lộ trình; [docs/tasks/nv5.md](tasks/nv5.md) |
 | 2026-12-15 | Đề cương nghiên cứu được viết thành Claude Doc để nhóm bình luận, nộp GVHD và làm nền cho pre-registration. Decision log chuyển vào repo (file này). | Đức | Bảng việc, tab Tài liệu |
 | 2026-12-15 | Brief giao việc cho thành viên khác Đức viết theo kiểu "AI nào cũng dùng được". Khối Bối cảnh đề tài được ghép tự động vào brief, không giả định Claude Project, skill hay memory. | Đức | Bảng việc, tab Hướng dẫn |
@@ -31,8 +32,6 @@ Bảng "Đề xuất, chưa chốt" giữ những thứ đang dùng tạm, để
 | Từ ngày | Đề xuất | Chờ ai | Ghi chú |
 | --- | --- | --- | --- |
 | 2026-12-15 | RQ2–RQ5 và giả thuyết confirmatory H1–H3 như trong đề cương | Nhóm, GVHD | RQ1 và RQ6 đã chốt |
-| 2026-12-15 | Chọn LLM judge thay `gpt-4.1-mini` | Đức | Theo bản tin 15/12, API OpenAI của model này ngừng ngày 14/01/2027 |
-| 2026-12-09 | Agent model trả phí cho pilot và thu thật | Đức | Quyết định này chi phối ngân sách thù lao (xem đề cương, mục Ngân sách) |
 | 2026-12-08 | Danh sách 20 task (12 retail, 8 airline) + task luyện tập retail/73, gồm 5 task kiểu "agent phải từ chối" | Đức | `app/task_plan.json` |
 | 2026-12-08 | Gán kiểu gõ trong-chủ-thể (`NCKH_TYPING_MODE=assigned`), kiểu gõ gắn với task | Đức | `app/assignment.py` |
 | 2026-12-08 | Cách tra cứu tên khi người dùng gõ không dấu (giữ nguyên / tra bỏ dấu / tên DB không dấu) | Đức | Công cụ tra cứu hiện so khớp có dấu |
