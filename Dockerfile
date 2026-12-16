@@ -16,5 +16,6 @@ ENV SEATAU_DIR=/opt/seatau TAU2_DATA_DIR=/opt/seatau/data NCKH_DATA_DIR=/var/nck
     SEATAU_COMMIT=$SEATAU_COMMIT
 WORKDIR /opt/seatau
 EXPOSE 8000
-# 1 worker BẮT BUỘC (env hội thoại sống trong RAM của process)
-CMD ["sh", "-c", "uvicorn main:app --app-dir /opt/web/app --host 0.0.0.0 --port ${PORT:-8000} --workers 1 --proxy-headers --forwarded-allow-ips '*'"]
+# 1 worker BẮT BUỘC (env hội thoại sống trong RAM của process). --no-access-log: không ghi IP người tham gia
+# ra stdout (Render giữ log ngoài tầm kiểm soát của nhóm; DMP G4). Proxy của Render vẫn tự ghi log riêng.
+CMD ["sh", "-c", "uvicorn main:app --app-dir /opt/web/app --host 0.0.0.0 --port ${PORT:-8000} --workers 1 --proxy-headers --forwarded-allow-ips '*' --no-access-log"]

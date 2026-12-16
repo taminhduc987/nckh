@@ -48,7 +48,7 @@ git clone https://github.com/SEACrowd/SEATauBench && cd SEATauBench   # đã ki�
 uv venv -p 3.12 && uv pip install -e ".[gym]" fastapi jinja2 python-multipart uvicorn
 export SEATAU_DIR=$PWD NCKH_ADMIN_TOKEN=<bí mật> NCKH_SESSION_SECRET=<bí mật> \
        NCKH_AGENT_LLM=<model litellm> NCKH_DATA_DIR=$HOME/nckh_data  # + API key của nhà cung cấp
-uvicorn main:app --app-dir <đường dẫn>/web/app --workers 1 --port 8000   # BẮT BUỘC 1 worker
+uvicorn main:app --app-dir <đường dẫn>/web/app --workers 1 --port 8000 --no-access-log   # BẮT BUỘC 1 worker; không ghi IP vào log
 # tạo mã: curl -X POST -H "x-admin-token: $NCKH_ADMIN_TOKEN" -d n=5 localhost:8000/admin/codes
 # admin:  http://localhost:8000/admin?token=...
 # chấm:   python <web>/app/score_runs.py --db "$DATABASE_URL"   (hoặc --data-dir $NCKH_DATA_DIR)

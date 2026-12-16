@@ -46,7 +46,11 @@ CONSENT_FIELDS = {
     "payment": os.environ.get("NCKH_CONSENT_PAYMENT", ""),             # vd. "50.000đ, chuyển khoản trong 7 ngày"
     "contact": os.environ.get("NCKH_CONSENT_CONTACT", ""),             # email nhóm / GVHD
     "duration": os.environ.get("NCKH_CONSENT_DURATION", "khoảng 30 phút"),
+    "supervisor": os.environ.get("NCKH_CONSENT_SUPERVISOR", ""),       # tên + học hàm GVHD
+    "cutoff": os.environ.get("NCKH_CONSENT_CUTOFF", ""),               # ngày chốt dữ liệu (hạn rút lui sau khi xong)
+    "ethics_contact": os.environ.get("NCKH_CONSENT_ETHICS_CONTACT", ""),  # đầu mối đạo đức của trường, nếu có
 }
+CONSENT_OPTIONAL = {"ethics_contact"}  # để trống thì ẩn dòng, không cảnh báo
 SCORE_ONLINE = os.environ.get("NCKH_SCORE_ONLINE", "0") == "1"  # mặc định chấm offline (score_runs.py)
 LOG_LEVEL = os.environ.get("NCKH_LOG_LEVEL", "WARNING")  # INFO của tau2 in cả nội dung tin nhắn -> tắt
 
@@ -62,7 +66,7 @@ def config_warnings() -> list[str]:
         w.append("NCKH_SESSION_SECRET đang là giá trị mặc định.")
     if CONSENT_VERSION.endswith("draft"):
         w.append(f"Consent đang là bản nháp ({CONSENT_VERSION}); cần GVHD duyệt trước khi thu thật.")
-    missing = [k for k, v in CONSENT_FIELDS.items() if not v]
+    missing = [k for k, v in CONSENT_FIELDS.items() if not v and k not in CONSENT_OPTIONAL]
     if missing:
         w.append("Consent còn thiếu: " + ", ".join(missing) + " (biến NCKH_CONSENT_*).")
     if BUDGET_USD <= 0 and not DEMO:

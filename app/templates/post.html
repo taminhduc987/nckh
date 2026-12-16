@@ -6,7 +6,7 @@
 {% set labels = {"solved":"Việc đã được giải quyết?","satisfaction":"Hài lòng với trợ lý (1–5)","scenario_clear":"Kịch bản dễ hiểu?","followed_typing":"Bạn gõ đúng hướng dẫn?"} %}
 <form method="post" action="/post/{{ sid }}" class="card stack">
   {% include "_chips.html" %}
-  <label class="field"><span>Góp ý <em class="muted">(không bắt buộc)</em></span><textarea name="comment" maxlength="500" rows="2"></textarea></label>
+  <label class="field"><span>Góp ý <em class="muted">(không bắt buộc; đừng ghi tên, SĐT, email)</em></span><textarea name="comment" maxlength="500" rows="2">{{ comment or "" }}</textarea></label>
   {% if error %}<p class="err">{{ error }}</p>{% endif %}
   <button type="submit" class="btn">Tiếp tục</button>
 </form>
