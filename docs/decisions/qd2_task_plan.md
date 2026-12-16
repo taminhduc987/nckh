@@ -76,15 +76,15 @@ Các task là **retail/67, airline/1, airline/36, airline/41, airline/45** (1 re
 
 ## 6. Task leak / contamination
 
-**Rủi ro: cao về khả năng tiếp xúc, chưa định lượng được mức contamination.**
+**Rủi ro: cao về khả năng tiếp xúc; mức contamination thực tế chưa định lượng được.** SEATauBench đã có bài Findings of EMNLP 2026 và code/data công khai, nên benchmark source không thể xem là held-out bí mật. Điều này làm rủi ro tiếp xúc rõ ràng hơn, nhưng vẫn không chứng minh một model cụ thể đã train trên các task.
 
-- Bộ task, ID, cấu trúc scenario và benchmark τ²-Bench được công khai trong repository/dataset và bài báo benchmark. SEATauBench kế thừa τ²-Bench; task IDs trong plan là task gốc chứ không phải benchmark bí mật.
+- Bộ task, ID, cấu trúc scenario và benchmark τ²-Bench được công khai trong repository/dataset và bài báo benchmark. SEATauBench có bài Findings of EMNLP 2026 (Nguyen et al.) và repository công khai; SEATauBench kế thừa τ²-Bench. Task IDs trong plan là task gốc chứ không phải benchmark bí mật.
 - Model đóng có thể đã thấy benchmark hoặc bản sao trong pretraining, fine-tuning, benchmark tuning hay dữ liệu đánh giá nội bộ. Không có cách xác minh chắc chắn chỉ từ kết quả API.
 - Tác động: agent có thể nhận diện template, nhớ policy/gold action hoặc tối ưu theo benchmark. Điều này có thể nâng điểm tuyệt đối và làm giảm tính đại diện cho tác vụ đời thực; ảnh hưởng so sánh sim–real có thể khác nhau nếu simulator cũng dùng template quen thuộc.
 - Giảm thiểu trong phạm vi hiện tại: paraphrase câu chữ user-facing bằng tiếng Việt nhưng giữ nguyên semantic constraints và gold; không đổi ID/DB/gold một cách tùy tiện; ghi rõ benchmark-derived tasks trong paper; không tuyên bố đo tổng quát hóa ngoài benchmark.
 - Giảm thiểu mạnh hơn cho nghiên cứu tiếp theo: xây dựng một tập task mới, giữ cùng domain/policy nhưng scenario và tổ hợp điều kiện được tạo sau cutoff hoặc giữ kín; gold phải được kiểm định độc lập. Việc này vượt phạm vi QD2 hiện tại và cần thiết kế/kiểm thử riêng.
 
-Nguồn đối chiếu: [SEATauBench repository](https://github.com/SEACrowd/SEATauBench), [τ²-Bench paper](https://arxiv.org/abs/2406.12045), task definitions tại commit `312f3e6eb87c94ad2554a74cc4f4b96baa6f89f9`.
+Nguồn đối chiếu: [SEATauBench repository](https://github.com/SEACrowd/SEATauBench), [SEATauBench Findings of EMNLP 2026](https://arxiv.org/abs/2606.28715), [τ²-Bench paper](https://arxiv.org/abs/2506.07982), task definitions tại commit `312f3e6eb87c94ad2554a74cc4f4b96baa6f89f9`.
 
 ## 7. Kết quả đầu ra / trạng thái thay đổi
 
