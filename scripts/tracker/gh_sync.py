@@ -97,6 +97,7 @@ def main():
     tree = gh(f"repos/{REPO}/git/trees/main?recursive=1")
     files = sorted(t["path"] for t in tree["tree"] if t["type"] == "blob")
     fileset = set(files)
+    dirset = {t["path"] for t in tree["tree"] if t["type"] == "tree"}
     prs = gh(f"repos/{REPO}/pulls?state=open&per_page=100")
     head = gh(f"repos/{REPO}/commits/main")
 
@@ -113,10 +114,14 @@ def main():
         else:
             ops.append({"op": "set", "path": f"docs/{doc_id}", "data": data})
 
-    # 1) Mục nhập tay có ghPath: cập nhật trạng thái theo repo
+    # 1) Mục nhập tay có ghPath: cập nhật trạng thái theo repo.
+    #    Bỏ qua mục máy tạo (source == "github"): chúng cũng có ghPath nhưng do bước 2 quản lý;
+    #    nếu tính ở đây thì bước 2 loại chúng, không đánh dấu seen, và bước 4 xóa nhầm.
     linked = set()
     for did, d in docs.items():
-        p = d["data"].get("ghPath")
+        if d["data"].get("source") == "github":
+            continue
+        p = (d["data"].get("ghPath") or "").strip().rstrip("/")
         if not p:
             continue
         linked.add(p)
@@ -127,6 +132,11 @@ def main():
             if d["data"].get("status") == "chua":  # có file chưa chắc là đã duyệt: chỉ nâng "chưa có" -> "có"
                 upd["status"] = "co"
             put(did, upd)
+        elif p in dirset:
+            # thư mục tồn tại chưa nói lên kết quả đã xong (có thể chỉ là khung): ghi link, KHÔNG đổi status
+            sha, day = last_commit(p)
+            put(did, {"url": f"{WEB}/tree/main/{p}",
+                      "ghSync": f"Thư mục có trên main, commit cuối {sha} ngày {day}" if sha else "Thư mục có trên main"})
         else:
             put(did, {"ghSync": "Chưa có trên nhánh main"})
 
