@@ -1,4 +1,4 @@
-<!-- Sinh tự động từ Bảng việc NCKH ngày 2026-12-16. Đừng sửa tay file này: sửa trên Bảng việc (https://claude.ai/artifact/SKmyRvw4C5irYkdLPcv3kz) rồi sinh lại bằng scripts/tracker/gen_repo_tasks.py. -->
+<!-- Sinh tự động từ Bảng việc NCKH ngày 2026-12-21. Đừng sửa tay file này: sửa trên Bảng việc (https://claude.ai/artifact/SKmyRvw4C5irYkdLPcv3kz) rồi sinh lại bằng scripts/tracker/gen_repo_tasks.py. -->
 
 # QD1: Chọn agent model + judge (trên giấy, chưa chi tiền)
 - **Người phụ trách:** Đức
@@ -19,7 +19,7 @@ Chốt một agent model (và tham số) dùng cố định cho cả người th
 
 ## Đầu vào
 
-Bảng giá chính thức của từng nhà cung cấp; ngân sách khoảng 15,7 triệu đồng. Kết quả: docs/decisions/qd1_agent_model.md (PR #8 đã merge; bảng so sánh chi tiết §7 ở PR #11). Judge mặc định gpt-4.1-mini ngừng trên OpenAI API 14/01/2027.
+Bảng giá chính thức của từng nhà cung cấp; ngân sách khoảng 15,7 triệu đồng. Kết quả: docs/decisions/qd1_agent_model.md trên main (PR #8 + #11). Chốt 16/12: pl0 giữ 2 nhánh Haiku 5.5 vs GPT-6 Luna, không thêm GPT-5.4 mini.
 
 ## Nhiệm vụ (brief)
 
@@ -34,8 +34,8 @@ Nhiệm vụ: so sánh 3–4 agent model trả phí cho pilot SEATauBench tiến
 
 | Đầu ra cần có | Lưu ở đâu (đề xuất) |
 | --- | --- |
-| Bảng so sánh agent model, có nguồn giá và ngày tra | `docs/decisions/qd1_agent_model.md (§2–6 ở PR #8; §7 bảng chi tiết + kiểm lại nguồn ở PR #11)` |
-| Dòng QUYẾT ĐỊNH: agent model + temperature + judge | `docs/decision_log.md (PR #8)` |
+| Bảng so sánh agent model (5 model), nguồn giá + ngày tra, chi phí, điểm trọng số, quyết định | `docs/decisions/qd1_agent_model.md` |
+| Dòng QUYẾT ĐỊNH: agent model + temperature + judge (16/12) | `docs/decision_log.md` |
 
 ## Tiêu chí nghiệm thu
 

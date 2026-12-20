@@ -1,4 +1,4 @@
-<!-- Sinh tự động từ Bảng việc NCKH ngày 2026-12-16. Đừng sửa tay file này: sửa trên Bảng việc (https://claude.ai/artifact/SKmyRvw4C5irYkdLPcv3kz) rồi sinh lại bằng scripts/tracker/gen_repo_tasks.py. -->
+<!-- Sinh tự động từ Bảng việc NCKH ngày 2026-12-21. Đừng sửa tay file này: sửa trên Bảng việc (https://claude.ai/artifact/SKmyRvw4C5irYkdLPcv3kz) rồi sinh lại bằng scripts/tracker/gen_repo_tasks.py. -->
 
 # NV1: Bảng chi phí 3 kịch bản + điểm cắt
 - **Người phụ trách:** Đức
@@ -19,7 +19,7 @@ Biết chính xác cần bao nhiêu tiền cho từng mức (tối thiểu / chu
 
 ## Đầu vào
 
-Ngân sách ước tính 15,7 triệu đồng (đề cương mục Ngân sách); giá agent model trong PR #8; ước tính 1 phiên agent gpt-4.1-mini khoảng $0.065 (PR #3); thù lao khoảng 98 người là khoản lớn nhất; app/pilot.py và score_runs.py in ước tính chi phí khi chạy không --yes.
+Ngân sách ước tính 15,7 triệu đồng (đề cương mục Ngân sách); giá agent model trong PR #8; ước tính 1 phiên agent gpt-4.1-mini khoảng $0.065 (PR #3); thù lao khoảng 98 người là khoản lớn nhất; app/pilot.py và score_runs.py in ước tính chi phí khi chạy không --yes. Giá user sim Qwen3-Instruct-2507 và tự host: docs/decisions/user_sim_qwen_route.md (PR #12).
 
 ## Nhiệm vụ (brief)
 
@@ -28,7 +28,7 @@ Phạm vi được sửa: docs/funding/. Nếu bạn làm trực tiếp trên re
 Không dùng người tham gia thật hay API key thật khi trưởng nhóm (Đức) chưa duyệt. Không hỏi và không nhận API key, mật khẩu, dữ liệu cá nhân.
 Trình bày lập luận và giả định trước kết quả, ghi rõ chỗ nào chưa chắc. Nếu có điều cần chốt, kết thúc bằng một dòng 'QUYẾT ĐỊNH đề xuất: ...' để người duyệt chép vào decision_log.
 
-Nhiệm vụ: lập bảng chi phí theo 3 kịch bản. Tối thiểu: 40 người mỗi nhóm kiểu gõ, RQ1 với 3 họ model user (giữ Qwen3-235B-A22B). Chuẩn: như đề cương. Đầy đủ: thêm trục phương ngữ và RQ6. Mỗi dòng: hạng mục (thù lao, API agent, API sim, judge, host), số lượng, đơn giá có nguồn + ngày tra, tỉ giá dùng, thành tiền, dự phòng 20%. Ghi rõ khoản nào tín dụng API trả được, khoản nào chỉ tiền mặt trả được (thù lao). Liệt kê 'điểm cắt' theo thứ tự ưu tiên, và mỗi điểm cắt làm yếu claim nào của paper.
+Nhiệm vụ: lập bảng chi phí theo 3 kịch bản. Tối thiểu: 40 người mỗi nhóm kiểu gõ, RQ1 với 3 họ model user (giữ Qwen3-235B-A22B-Instruct-2507; phần Qwen qua DeepInfra khoảng 0,5–2,5 USD, dòng dự phòng tự host vLLM khoảng 100–150 USD/đợt chỉ chi nếu không còn API). Chuẩn: như đề cương. Đầy đủ: thêm trục phương ngữ và RQ6. Mỗi dòng: hạng mục (thù lao, API agent, API sim, judge, host), số lượng, đơn giá có nguồn + ngày tra, tỉ giá dùng, thành tiền, dự phòng 20%. Ghi rõ khoản nào tín dụng API trả được, khoản nào chỉ tiền mặt trả được (thù lao). Liệt kê 'điểm cắt' theo thứ tự ưu tiên, và mỗi điểm cắt làm yếu claim nào của paper.
 
 ## Kết quả đầu ra
 

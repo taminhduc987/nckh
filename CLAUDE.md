@@ -78,7 +78,9 @@ NCKH_DEMO=1 SEATAU_DIR=$PWD uvicorn main:app --app-dir <repo>/app --workers 1 --
 - Chấm **offline** bằng `score_runs.py`: 112/114 task retail có `NL_ASSERTION` trong reward_basis (thực tế 40 task có assertion, cần LLM judge `azure/gpt-4.1-mini` mặc định), nên web để `SCORE_ONLINE=0`. Airline: DB + COMMUNICATE, không cần judge.
 - Sim và real phải chấm cùng judge + cùng `TAU2_DATA_DIR`.
 - UI v2 (commit `0b9521c`) là **bản ứng viên để đóng băng** trước pilot. Không đổi UI trong lúc thu dữ liệu, vì sẽ thành confound.
-- Gán kiểu gõ **trong-chủ-thể** (`NCKH_TYPING_MODE=assigned`, ABBA/BAAB): mới là **đề xuất, Đức chưa chốt**.
+- Gán kiểu gõ **trong-chủ-thể** (`NCKH_TYPING_MODE=assigned`, ABBA/BAAB) là thiết kế chính (QD3, chốt 2026-12-16 theo ủy quyền của Đức); kiểu gõ tự nhiên chỉ exploratory; mục tiêu N ≥ 80. Chi tiết: `docs/decisions/qd3_typing_assignment.md`.
+- **Tra cứu tên không phân biệt dấu** (QD4, chốt 2026-12-16): `NCKH_NAME_LOOKUP=fold` cho web, sim và chấm điểm (`viet_gym/name_lookup.py`); `exact` chỉ để ablation. Staging bật `TAU2_DATA_DIR=/opt/nckh_vi_data` + `fold` (WEB4, chờ duyệt).
+- **Danh sách 20 task** (QD2, Đức duyệt 2026-12-16): giữ nguyên `task_plan.json` (seed 300) + practice retail/73, giữ cả 5 task `passive_db_pass`. Chi tiết: `docs/decisions/qd2_task_plan.md`.
 - Consent: template web theo `docs/ethics/consent_v1.0.md` (biến `NCKH_CONSENT_*`, thêm `SUPERVISOR`, `CUTOFF`, `ETHICS_CONTACT`); version vẫn `*-draft` tới khi GVHD duyệt. Log: Docker chạy `--no-access-log`, lỗi chỉ log loại + stack, không log thông điệp (G4).
 - **Paper viết trong repo `paper/`** (2026-12-16), sửa qua PR; Overleaf chỉ là bản sao để đọc/biên dịch khi cần.
 - **Agent + judge (Đức duyệt 2026-12-16, trên giấy):** agent `claude-haiku-5-5` (không gửi temperature, tắt thinking), dự phòng `gpt-6-luna` (`reasoning_effort=none`), cuối cùng `gpt-5.4-mini`. Judge `gpt-6-luna`, luôn khác họ với agent. Model cuối chốt sau cổng pilot sim tiếng Việt. litellm mà SEATauBench pin (<1.82.7) chưa biết Haiku 5.5/GPT-6 Luna, phải kiểm ở cổng pilot. `gpt-4.1-mini` (mặc định cũ của agent và judge) bị OpenAI tắt ngày 14/01/2027. Chi tiết: `docs/decisions/qd1_agent_model.md`.
@@ -88,8 +90,8 @@ NCKH_DEMO=1 SEATAU_DIR=$PWD uvicorn main:app --app-dir <repo>/app --workers 1 --
 ## 7. Việc còn mở
 - Cổng pilot agent pl0 (Haiku 5.5 vs GPT-6 Luna, sim, không người thật, user Qwen3-Instruct-2507 qua DeepInfra) + kiểm litellm (cả đăng ký giá thật cho Qwen); sau đó mới đổi `NCKH_AGENT_LLM`/`NCKH_JUDGE_LLM` trong `render.yaml` và config `sim/`, `analysis/`.
 - Consent chính thức và IRB/chấp thuận đạo đức (hỏi GVHD).
-- Việt hóa: retail + airline đã có script (overlay, chưa bật trên web), chờ Đức duyệt quy ước tên và cách xử lý tra cứu tên không dấu.
-- Duyệt `task_plan.json` đề xuất (5/20 task là kiểu "agent phải từ chối/không ghi DB": agent thụ động vẫn đạt DB reward).
+- Việt hóa: đã bật trên staging (WEB4), chờ người duyệt trên Bảng việc.
+- No-op/empty-run evaluation cho 5 task `passive_db_pass` bằng judge hợp lệ trước pre-registration (theo QD2).
 - Host thu thật: code đã hỗ trợ Postgres; Đức cần tạo DB (đề xuất Neon free, Singapore) + chọn gói Render (free ngủ 15 phút).
 - Hướng dẫn user simulator tiếng Việt (b), script thống kê (d), improved simulator (e).
 
