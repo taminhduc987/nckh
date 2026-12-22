@@ -1,0 +1,54 @@
+% Paper skeleton (PP2). Template: acl-org/acl-style-files @ d5adc823ff0f80f98c80405ca0ab66c68e684409
+% (acl.sty, acl_natbib.bst copied unmodified). Build: see paper/README.md.
+% Every section lists, in comments, the planned content and the Bảng việc task that supplies it.
+% Nothing in this file is a result yet: all numbers are \todo{} placeholders.
+\documentclass[11pt]{article}
+
+% "review" = anonymized submission; switch to "final" for camera-ready, "preprint" for arXiv.
+\usepackage[review]{acl}
+
+\usepackage{times}
+\usepackage{latexsym}
+% T5 = Vietnamese glyphs (needs vntex, texlive-lang-other); T1 last = default encoding.
+\IfFileExists{t5enc.def}{\usepackage[T5,T1]{fontenc}}{\usepackage[T1]{fontenc}}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\IfFileExists{inconsolata.sty}{\usepackage{inconsolata}}{}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+
+% Vietnamese example strings: \vi{tôi muốn đổi hàng}
+\IfFileExists{t5enc.def}{\newcommand{\vi}[1]{{\fontencoding{T5}\selectfont ##1}}}{\newcommand{\vi}[1]{\texttt{[vi]}}}
+% Visible placeholder; remove all before submission (grep '\\todo').
+\newcommand{\todo}[1]{{\color{red}[TODO: #1]}}
+
+% Working title (PP3 decides). The typing axis leads, because it is the main novelty (see PP1).
+\title{Typing Without Tones: Do LLM-Simulated Users Predict How Tool-Using Agents\\
+Fare with Real Vietnamese Users?}
+
+\author{Anonymous submission}
+
+\begin{document}
+\maketitle
+
+\input{sections/abstract}
+\input{sections/introduction}
+\input{sections/related}
+\input{sections/setup}
+\input{sections/data}
+\input{sections/results}
+\input{sections/analysis}
+\input{sections/conclusion}
+
+% ACL: Limitations is required, unnumbered, after the conclusion and before references;
+% it does not count toward the page limit. Ethics Statement is optional but expected here (human subjects).
+\input{sections/limitations}
+\input{sections/ethics}
+
+\bibliography{custom}
+
+\appendix
+\input{sections/appendix}
+
+\end{document}

@@ -42,3 +42,56 @@ services:
         sync: false
       - key: OPENROUTER_API_KEY
         sync: false
+
+  # ---- STAGING: agent LLM THẬT, chỉ cho nhóm nghiên cứu chạy pilot (KHÔNG có người tham gia thật) ----
+  # Merge file này vào main thì Render tạo thêm dịch vụ free thứ hai (không tốn tiền, nhưng ngủ sau 15 phút).
+  # Chỉ gọi API khi nhập API key trên dashboard; trần chi phí NCKH_BUDGET_USD bên dưới.
+  - type: web
+    name: nckh-web-staging
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    envVars:
+      - key: NCKH_DEMO
+        value: "0"
+      # Pilot MIỄN PHÍ (Đức chốt 2026-12-09). Qwen3-235B-A22B không còn bản ":free" trên OpenRouter (kiểm
+      # /api/v1/models ngày 2026-12-09: cả qwen3-235b-a22b:free lẫn -2507:free đều đã gỡ) -> dùng Gemma 4 31B
+      # bản free. 2026-12-09: Gemma free bị 429 upstream liên tục (pilot C3277D70 hỏng sau ~78 s retry;
+      # benchmark teamday.ai 11/2026: gemma-4-31b-it:free 0/20, mọi lỗi là 429) -> đổi sang
+      # nvidia/nemotron-3-ultra-550b-a55b:free (20/20 trả lời, tool calling đạt trong cùng benchmark).
+      # Chỉ để kiểm đường ống, KHÔNG phải model nghiên cứu; endpoint free có thể log prompt -> không cho người thật.
+      # Cần OPENROUTER_API_KEY (nhập trên dashboard). Free tier: ~20 req/phút, giới hạn req/ngày theo model.
+      - key: NCKH_AGENT_LLM
+        value: openrouter/nvidia/nemotron-3-ultra-550b-a55b:free
+      - key: NCKH_AGENT_LLM_ARGS
+        value: '{"temperature": 0.0}'
+      - key: NCKH_SEED
+        value: "300"
+      - key: NCKH_TYPING_MODE
+        value: assigned
+      - key: NCKH_TASKS_PER_PARTICIPANT
+        value: "4"
+      - key: NCKH_BUDGET_USD
+        value: "2"                      # trần chi phí (model free -> chi phí ghi nhận ~0)
+      - key: NCKH_MAX_ACTIVE
+        value: "2"
+      - key: NCKH_CONSENT_VERSION
+        value: staging-pilot            # không phải consent thật: chỉ nhóm nghiên cứu dùng
+      # WEB4 (16/12/2026): bật bản Việt hóa tên/địa chỉ (overlay build sẵn trong Docker) + tra cứu tên bỏ dấu (QD4).
+      # Sim (tau2_vi.py) và score_runs.py PHẢI dùng cùng TAU2_DATA_DIR và NCKH_NAME_LOOKUP. Xem docs/vietnamize_notes.md.
+      - key: TAU2_DATA_DIR
+        value: /opt/nckh_vi_data
+      - key: NCKH_NAME_LOOKUP
+        value: fold
+      - key: NCKH_ADMIN_TOKEN
+        generateValue: true
+      - key: NCKH_SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL               # nên là DB/branch RIÊNG cho staging, không trộn với dữ liệu thật
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false

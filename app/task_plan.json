@@ -30,7 +30,8 @@
   "domain": "retail",
   "task_id": "73",
   "p_en": 1.0,
-  "scenario_chars": 191
+  "scenario_chars": 191,
+  "passive_db_pass": false
  },
  "tasks": [
   {
@@ -38,140 +39,161 @@
    "task_id": "67",
    "p_en": 0.812,
    "scenario_chars": 424,
-   "n_gold_actions": 5
+   "n_gold_actions": 5,
+   "passive_db_pass": true
   },
   {
    "domain": "airline",
    "task_id": "17",
    "p_en": 0.562,
    "scenario_chars": 388,
-   "n_gold_actions": 3
+   "n_gold_actions": 3,
+   "passive_db_pass": false
   },
   {
    "domain": "airline",
    "task_id": "12",
    "p_en": 0.438,
    "scenario_chars": 538,
-   "n_gold_actions": 5
+   "n_gold_actions": 5,
+   "passive_db_pass": false
   },
   {
    "domain": "retail",
    "task_id": "80",
    "p_en": 0.875,
    "scenario_chars": 423,
-   "n_gold_actions": 1
+   "n_gold_actions": 1,
+   "passive_db_pass": false
   },
   {
    "domain": "retail",
    "task_id": "93",
    "p_en": 0.75,
    "scenario_chars": 325,
-   "n_gold_actions": 1
+   "n_gold_actions": 1,
+   "passive_db_pass": false
   },
   {
    "domain": "airline",
    "task_id": "41",
    "p_en": 0.312,
    "scenario_chars": 296,
-   "n_gold_actions": 8
+   "n_gold_actions": 8,
+   "passive_db_pass": true
   },
   {
    "domain": "airline",
    "task_id": "36",
    "p_en": 0.812,
    "scenario_chars": 389,
-   "n_gold_actions": 1
+   "n_gold_actions": 1,
+   "passive_db_pass": true
   },
   {
    "domain": "retail",
    "task_id": "7",
    "p_en": 0.812,
    "scenario_chars": 283,
-   "n_gold_actions": 6
+   "n_gold_actions": 6,
+   "passive_db_pass": false
   },
   {
    "domain": "retail",
    "task_id": "107",
    "p_en": 0.5,
    "scenario_chars": 515,
-   "n_gold_actions": 2
+   "n_gold_actions": 2,
+   "passive_db_pass": false
   },
   {
    "domain": "airline",
    "task_id": "1",
    "p_en": 0.25,
    "scenario_chars": 449,
-   "n_gold_actions": 2
+   "n_gold_actions": 2,
+   "passive_db_pass": true
   },
   {
    "domain": "retail",
    "task_id": "55",
    "p_en": 0.938,
    "scenario_chars": 582,
-   "n_gold_actions": 13
+   "n_gold_actions": 13,
+   "passive_db_pass": false
   },
   {
    "domain": "retail",
    "task_id": "76",
    "p_en": 0.438,
    "scenario_chars": 594,
-   "n_gold_actions": 2
+   "n_gold_actions": 2,
+   "passive_db_pass": false
   },
   {
    "domain": "retail",
    "task_id": "95",
    "p_en": 0.625,
    "scenario_chars": 434,
-   "n_gold_actions": 2
+   "n_gold_actions": 2,
+   "passive_db_pass": false
   },
   {
    "domain": "retail",
    "task_id": "18",
    "p_en": 0.812,
    "scenario_chars": 462,
-   "n_gold_actions": 5
+   "n_gold_actions": 5,
+   "passive_db_pass": false
   },
   {
    "domain": "airline",
    "task_id": "30",
    "p_en": 0.875,
    "scenario_chars": 587,
-   "n_gold_actions": 3
+   "n_gold_actions": 3,
+   "passive_db_pass": false
   },
   {
    "domain": "retail",
    "task_id": "86",
    "p_en": 0.938,
    "scenario_chars": 327,
-   "n_gold_actions": 2
+   "n_gold_actions": 2,
+   "passive_db_pass": false
   },
   {
    "domain": "airline",
    "task_id": "45",
    "p_en": 0.438,
    "scenario_chars": 585,
-   "n_gold_actions": 1
+   "n_gold_actions": 1,
+   "passive_db_pass": true
   },
   {
    "domain": "retail",
    "task_id": "28",
    "p_en": 0.188,
    "scenario_chars": 588,
-   "n_gold_actions": 11
+   "n_gold_actions": 11,
+   "passive_db_pass": false
   },
   {
    "domain": "airline",
    "task_id": "42",
    "p_en": 0.438,
    "scenario_chars": 593,
-   "n_gold_actions": 10
+   "n_gold_actions": 10,
+   "passive_db_pass": false
   },
   {
    "domain": "retail",
    "task_id": "106",
    "p_en": 0.875,
    "scenario_chars": 322,
-   "n_gold_actions": 1
+   "n_gold_actions": 1,
+   "passive_db_pass": false
   }
- ]
+ ],
+ "_passive_db_pass_note": "passive_db_pass=true: agent không làm gì (không ghi DB) vẫn đạt điểm DB -> task kiểu 'phải từ chối / chỉ trả lời'. Báo cáo riêng; không gộp vào task success chính nếu reward_basis không có NL/COMMUNICATE phân biệt được. Sinh bởi viet_gym/verify_gold.py."
 }

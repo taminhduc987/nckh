@@ -12,6 +12,7 @@ import settings
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "viet_gym"))
 from viet_gym_env import VietUserGymEnv  # noqa: E402
+import name_lookup  # noqa: E402
 
 from tau2.user.base import STOP  # noqa: E402
 from tau2.utils.utils import DATA_DIR  # noqa: E402
@@ -30,8 +31,8 @@ def _pkg_version(name: str) -> str:
 
 
 def usage_totals(messages) -> dict:
-    """Tổng chi phí + token của agent trên danh sách message (AssistantMessage có cost/usage)."""
-    cost, pt, ct = 0.0, 0, 0
+    """Tổng chi phí + token + số lần retry LLM của agent trên danh sách message (AssistantMessage có cost/usage)."""
+    cost, pt, ct, rt = 0.0, 0, 0, 0
     for m in messages:
         if getattr(m, "role", None) != "assistant":
             continue
@@ -39,7 +40,8 @@ def usage_totals(messages) -> dict:
         u = m.usage or {}
         pt += u.get("prompt_tokens") or 0
         ct += u.get("completion_tokens") or 0
-    return {"agent_cost": cost, "prompt_tokens": pt, "completion_tokens": ct}
+        rt += int(u.get("nckh_llm_retries") or 0)
+    return {"agent_cost": cost, "prompt_tokens": pt, "completion_tokens": ct, "llm_retries": rt}
 
 
 def build_run_config(task_plan: dict) -> tuple[str, dict]:
@@ -75,9 +77,20 @@ def build_run_config(task_plan: dict) -> tuple[str, dict]:
         "tasks_per_participant": settings.TASKS_PER_PARTICIPANT,
         "task_plan": task_plan,
         "asset_sha256_16": assets,
+        "vietnamize": _vietnamize_info(),
+        "name_lookup": name_lookup.info(),
     }
     h = hashlib.sha256(json.dumps(cfg, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
     return h, cfg
+
+
+def _vietnamize_info() -> dict | None:
+    """Nếu TAU2_DATA_DIR là overlay Việt hóa (scripts/vietnamize), ghi phiên bản + seed + hash vào run_config."""
+    p = DATA_DIR / "nckh_vietnamize_manifest.json"
+    if not p.exists():
+        return None
+    m = json.loads(p.read_text(encoding="utf-8"))
+    return {k: m.get(k) for k in ("version", "seed", "domains", "lang", "out", "vi_names_sha256")}
 
 
 class Live:
@@ -87,6 +100,7 @@ class Live:
         self.last_active = time.time()
         self.n_turns = 0
         self.cost = 0.0  # chi phí agent tích lũy (USD) của phiên
+        self.retries = 0  # số lần retry LLM (429/5xx) tích lũy của phiên
         self.transcript: list[tuple[str, str]] = []  # (role, text) để hiển thị lại khi F5
 
 

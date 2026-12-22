@@ -39,14 +39,53 @@ SCHEMA = [
     """CREATE TABLE IF NOT EXISTS runs (
   session_id TEXT PRIMARY KEY, status TEXT NOT NULL, run_json TEXT NOT NULL,
   updated_at DOUBLE PRECISION NOT NULL)""",
+    # Kết quả chấm offline (score_runs.py), 1 dòng/phiên. Bảng riêng để KHÔNG đổi cột của sessions.csv.
+    """CREATE TABLE IF NOT EXISTS scores (
+  session_id TEXT PRIMARY KEY, scored_at TEXT NOT NULL, scorer_version TEXT, eval_type TEXT,
+  judge_llm TEXT, judge_args TEXT, judge_calls INTEGER, judge_cost DOUBLE PRECISION, seatau_commit TEXT,
+  tau2_data_dir TEXT, termination_reason TEXT, reward DOUBLE PRECISION, reward_basis TEXT,
+  db_reward DOUBLE PRECISION, env_assertion_reward DOUBLE PRECISION, action_reward DOUBLE PRECISION,
+  communicate_reward DOUBLE PRECISION, nl_reward DOUBLE PRECISION, n_nl_assertions INTEGER, n_nl_met INTEGER,
+  language_correctness DOUBLE PRECISION)""",
+    # G2 (DMP): tombstone của phiên đã rút lui. CHỈ có session_id (16 hex ngẫu nhiên): không mã tham gia,
+    # không thời điểm, không nội dung -> không nối được về người thật (participants.withdrawn_at có mã nhưng
+    # không có session_id). Xuất thành withdrawn.csv để xóa bản sao ở các lần export cũ.
+    "CREATE TABLE IF NOT EXISTS withdrawn_sessions (session_id TEXT PRIMARY KEY)",
     "CREATE INDEX IF NOT EXISTS idx_sessions_participant ON sessions (participant)",
 ]
 
+# ---- Hợp đồng dữ liệu export (docs/data_contract.md) ----
+# Thứ tự cột CSV CỐ ĐỊNH, không phụ thuộc thứ tự cột trong DB (DB cũ được migrate thì cột mới nằm cuối bảng).
+# Đổi bất kỳ danh sách nào ở đây = đổi hợp đồng: tăng EXPORT_SCHEMA_VERSION, cập nhật docs + test.
+EXPORT_SCHEMA_VERSION = "1.2"
+SCORE_COLS = ["session_id", "scored_at", "scorer_version", "eval_type", "judge_llm", "judge_args",
+              "judge_calls", "judge_cost", "seatau_commit", "tau2_data_dir", "termination_reason",
+              "reward", "reward_basis", "db_reward", "env_assertion_reward", "action_reward",
+              "communicate_reward", "nl_reward", "n_nl_assertions", "n_nl_met", "language_correctness"]
+
+EXPORT_COLUMNS = {
+    # participants: 4 cột cố định + các khóa khảo sát theo thứ tự SURVEY_FIELDS trong main.py
+    "participants": ["pid", "consent_version", "consent_iso", "finished",
+                     "age_band", "region", "device", "ime", "habit", "shop_freq",
+                     "share_public"],  # 1.2: + share_public (ô tùy chọn trong consent, G5)
+    "sessions": ["id", "participant", "config_hash", "domain", "task_id", "position", "is_practice",
+                 "typing_condition", "started_at", "ended_at", "end_reason", "n_user_turns", "reward",
+                 "agent_cost", "prompt_tokens", "completion_tokens", "agent_llm", "error",
+                 "started_iso", "ended_iso", "llm_retries"],  # 1.1: + llm_retries
+    "turns": ["session_id", "turn", "sent_at", "n_chars", "diacritic_ratio", "compose_ms", "n_deletes",
+              "n_paste_blocked", "agent_latency_ms", "agent_cost", "sent_iso", "llm_retries"],  # 1.1
+    "post_task": ["session_id", "solved", "satisfaction", "scenario_clear", "followed_typing", "comment",
+                  "created_iso"],
+    "scores": SCORE_COLS,
+    "withdrawn": ["session_id"],  # 1.2: phiên đã rút lui, analysis/ phải loại khỏi mọi bản export cũ (G2)
+}
+
 # Cột thêm sau bản đầu: tự bổ sung khi mở DB cũ (ALTER TABLE ADD COLUMN).
 MIGRATIONS = {
-    "participants": {"paid_at": "DOUBLE PRECISION", "note": "TEXT"},
-    "sessions": {"prompt_tokens": "INTEGER", "completion_tokens": "INTEGER", "agent_llm": "TEXT"},
-    "turns": {"agent_cost": "DOUBLE PRECISION"},
+    "participants": {"paid_at": "DOUBLE PRECISION", "note": "TEXT", "share_public": "INTEGER"},
+    "sessions": {"prompt_tokens": "INTEGER", "completion_tokens": "INTEGER", "agent_llm": "TEXT",
+                 "llm_retries": "INTEGER"},
+    "turns": {"agent_cost": "DOUBLE PRECISION", "llm_retries": "INTEGER"},
 }
 
 

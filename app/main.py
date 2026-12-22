@@ -13,6 +13,7 @@ import secrets
 import sys
 import threading
 import time
+import traceback
 import zipfile
 
 from fastapi import FastAPI, Form, Request
@@ -24,7 +25,7 @@ from pydantic import BaseModel, Field
 
 import settings
 from assignment import COND_DAU, COND_KHONG_DAU, assign
-from db import DB
+from db import DB, EXPORT_COLUMNS, EXPORT_SCHEMA_VERSION
 from runtime import STOP_TOKEN, EnvManager, build_run_config, usage_totals
 from textstats import diacritic_ratio, find_pii, sanitize_user_text
 
@@ -87,15 +88,15 @@ def finalize(sid: str, end_reason: str, info: dict | None = None, reward: float 
     """Kết thúc phiên: lưu SimulationRun đầy đủ (cùng định dạng `tau2 run`) vào bảng runs."""
     live = envs.get(sid)
     run = live.env.simulation_run if live else None
-    u = {"agent_cost": None, "prompt_tokens": None, "completion_tokens": None}
+    u = {"agent_cost": None, "prompt_tokens": None, "completion_tokens": None, "llm_retries": None}
     if run is not None:
         db.save_run(sid, "final", run.model_dump_json())
         u = usage_totals(run.messages)
     db.exec("UPDATE sessions SET ended_at=?, end_reason=?, reward=?, agent_cost=COALESCE(?, agent_cost), "
             "prompt_tokens=COALESCE(?, prompt_tokens), completion_tokens=COALESCE(?, completion_tokens), "
-            "run_path=? WHERE id=? AND ended_at IS NULL",
+            "llm_retries=COALESCE(?, llm_retries), run_path=? WHERE id=? AND ended_at IS NULL",
             (time.time(), end_reason, reward, u["agent_cost"], u["prompt_tokens"], u["completion_tokens"],
-             "db:runs" if run is not None else None, sid))
+             u["llm_retries"], "db:runs" if run is not None else None, sid))
     envs.drop(sid)
 
 
@@ -104,8 +105,8 @@ def save_partial(sid: str, live, obs_msgs):
     msgs = [m.model_dump(mode="json") for m in obs_msgs]
     db.save_run(sid, "partial", json.dumps({"partial": True, "messages": msgs}, ensure_ascii=False))
     u = usage_totals(obs_msgs)
-    db.exec("UPDATE sessions SET agent_cost=?, prompt_tokens=?, completion_tokens=? WHERE id=?",
-            (u["agent_cost"], u["prompt_tokens"], u["completion_tokens"], sid))
+    db.exec("UPDATE sessions SET agent_cost=?, prompt_tokens=?, completion_tokens=?, llm_retries=? WHERE id=?",
+            (u["agent_cost"], u["prompt_tokens"], u["completion_tokens"], u["llm_retries"], sid))
     return u
 
 
@@ -214,6 +215,12 @@ def consent_get(request: Request):
     return page(request, "consent.html", version=settings.CONSENT_VERSION, c=settings.CONSENT_FIELDS, error=None)
 
 
+@app.get("/consent/full", response_class=HTMLResponse)
+def consent_full(request: Request):
+    """Phiếu đầy đủ (docs/ethics/consent_v1.0.md mục 2). Công khai, không cần mã: đọc được trước khi nhận mã."""
+    return page(request, "consent_full.html", version=settings.CONSENT_VERSION, c=settings.CONSENT_FIELDS)
+
+
 @app.post("/consent")
 async def consent_post(request: Request):
     p = me(request)
@@ -224,8 +231,9 @@ async def consent_post(request: Request):
     if not all(form.get(k) == "on" for k in needed):
         return page(request, "consent.html", version=settings.CONSENT_VERSION, c=settings.CONSENT_FIELDS,
                     error="Cần tick cả hai ô để tham gia.")
-    db.exec("UPDATE participants SET consent_at=?, consent_version=? WHERE code=?",
-            (time.time(), settings.CONSENT_VERSION, p["code"]))
+    # c_share: ô TÙY CHỌN (không tick vẫn tham gia được) cho phép đưa hội thoại ẩn danh vào bộ dữ liệu công khai
+    db.exec("UPDATE participants SET consent_at=?, consent_version=?, share_public=? WHERE code=?",
+            (time.time(), settings.CONSENT_VERSION, int(form.get("c_share") == "on"), p["code"]))
     return RedirectResponse("/flow", status_code=303)
 
 
@@ -303,6 +311,13 @@ class MsgIn(BaseModel):
     n_paste_blocked: int | None = None
 
 
+def _log_exc(what: str, e: BaseException):
+    """G4 (DMP): log loại lỗi + stack, KHÔNG log thông điệp lỗi (lỗi của litellm có thể chứa đoạn prompt,
+    tức tin nhắn người tham gia). Log stdout bị Render giữ ngoài tầm kiểm soát của nhóm."""
+    stack = "".join(traceback.format_tb(e.__traceback__))
+    logger.error("{}: {}.{}\n{}", what, type(e).__module__, type(e).__name__, stack)
+
+
 @app.post("/api/task/{sid}/message")
 def api_message(request: Request, sid: str, body: MsgIn):
     p, s = _own_session(request, sid)
@@ -327,18 +342,21 @@ def api_message(request: Request, sid: str, body: MsgIn):
         live.n_turns += 1
         live.transcript.append(("user", text))
         live.transcript += [("agent", t) for t in info.get("agent_messages", [])]
-        prev_cost = live.cost
+        prev_cost, prev_retries = live.cost, live.retries
         if done:
             run = live.env.simulation_run
             if run is not None:
-                live.cost = usage_totals(run.messages)["agent_cost"]
+                ut = usage_totals(run.messages)
+                live.cost, live.retries = ut["agent_cost"], ut["llm_retries"]
         else:
-            live.cost = save_partial(sid, live, live.env._user.observation)["agent_cost"]
+            ut = save_partial(sid, live, live.env._user.observation)
+            live.cost, live.retries = ut["agent_cost"], ut["llm_retries"]
         db.upsert("turns", {"session_id": sid, "turn": live.n_turns, "sent_at": t0, "n_chars": len(text),
                             "diacritic_ratio": diacritic_ratio(text), "compose_ms": body.compose_ms,
                             "n_deletes": body.n_deletes, "n_paste_blocked": body.n_paste_blocked,
                             "agent_latency_ms": latency,
-                            "agent_cost": round(live.cost - prev_cost, 8)},
+                            "agent_cost": round(live.cost - prev_cost, 8),
+                            "llm_retries": live.retries - prev_retries},
                   ["session_id", "turn"])
         db.exec("UPDATE sessions SET n_user_turns=? WHERE id=?", (live.n_turns, sid))
         if done:
@@ -351,7 +369,7 @@ def api_message(request: Request, sid: str, body: MsgIn):
             finalize(sid, reason, reward=reward if settings.SCORE_ONLINE else None)
         return {"agent_messages": info.get("agent_messages", []), "done": done}
     except Exception as e:  # noqa: BLE001
-        logger.exception("step failed")
+        _log_exc("step failed", e)
         db.exec("UPDATE sessions SET error=? WHERE id=?", (repr(e)[:500], sid))
         return JSONResponse({"error": "Có lỗi hệ thống, vui lòng thử gửi lại."}, status_code=500)
     finally:
@@ -368,8 +386,8 @@ def api_end(request: Request, sid: str):
         reward = None
         try:
             _, reward, done, _, info = live.env.step(STOP_TOKEN)
-        except Exception:  # noqa: BLE001
-            logger.exception("end step failed")
+        except Exception as e:  # noqa: BLE001
+            _log_exc("end step failed", e)
         finalize(sid, "user_end", reward=reward if settings.SCORE_ONLINE else None)
     return {"done": True}
 
@@ -398,8 +416,16 @@ async def post_post(request: Request, sid: str):
     form = await request.form()
     ans = {k: form.get(k) for k in POST_FIELDS}
     if any(ans[k] not in POST_FIELDS[k] for k in POST_FIELDS):
-        return page(request, "post.html", sid=sid, fields=POST_FIELDS, error="Vui lòng trả lời tất cả câu hỏi.")
-    ans["comment"] = (form.get("comment") or "")[:500]
+        return page(request, "post.html", sid=sid, fields=POST_FIELDS, ans=ans, comment=form.get("comment") or "",
+                    error="Vui lòng trả lời tất cả câu hỏi.")
+    comment = (form.get("comment") or "").strip()[:500]
+    # G1 (DMP): ô góp ý tự do cũng qua bộ lọc PII như tin nhắn chat; có PII thì yêu cầu sửa, KHÔNG lưu.
+    pii = find_pii(comment)
+    if pii:
+        return page(request, "post.html", sid=sid, fields=POST_FIELDS, ans=ans, comment=comment,
+                    error="Góp ý có vẻ chứa thông tin cá nhân thật (" + ", ".join(pii)
+                    + "). Vui lòng xóa phần đó rồi gửi lại.")
+    ans["comment"] = comment
     db.upsert("post_task", {"session_id": sid, "answers_json": json.dumps(ans, ensure_ascii=False),
                             "created_at": time.time()}, ["session_id"])
     return RedirectResponse("/flow", status_code=303)
@@ -427,9 +453,12 @@ def withdraw(request: Request):
 def delete_participant(code: str):
     for s in db.all("SELECT id FROM sessions WHERE participant=?", (code,)):
         envs.drop(s["id"])
+        # G2: giữ lại DUY NHẤT session_id (tombstone) để xóa được bản sao trong các file export cũ.
+        db.upsert("withdrawn_sessions", {"session_id": s["id"]}, ["session_id"], update=False)
         db.exec("DELETE FROM runs WHERE session_id=?", (s["id"],))
         db.exec("DELETE FROM turns WHERE session_id=?", (s["id"],))
         db.exec("DELETE FROM post_task WHERE session_id=?", (s["id"],))
+        db.exec("DELETE FROM scores WHERE session_id=?", (s["id"],))
     db.exec("DELETE FROM sessions WHERE participant=?", (code,))
     db.exec("UPDATE participants SET withdrawn_at=?, survey_json=NULL WHERE code=?", (time.time(), code))
 
@@ -597,9 +626,12 @@ def _iso(ts):
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ts)) if ts else ""
 
 
-def _csv_bytes(rows: list[dict]) -> bytes:
+def _csv_bytes(rows: list[dict], cols: list[str] | None = None) -> bytes:
     buf = io.StringIO()
-    cols = list(dict.fromkeys(k for r in rows for k in r)) if rows else []
+    if cols:  # cột cố định trước (hợp đồng dữ liệu), cột lạ (nếu có) nối sau, không bao giờ bị bỏ
+        cols = cols + [k for k in dict.fromkeys(k for r in rows for k in r) if k not in cols]
+    else:
+        cols = list(dict.fromkeys(k for r in rows for k in r)) if rows else []
     w = csv.DictWriter(buf, fieldnames=cols)
     w.writeheader()
     for r in rows:
@@ -625,11 +657,16 @@ turns        : 1 dòng = 1 tin nhắn người tham gia. diacritic_ratio = tỉ 
                từ ký tự đầu tới lúc gửi. n_deletes: số lần xóa. n_paste_blocked: số lần dán bị chặn.
                agent_latency_ms: thời gian agent trả lời lượt đó. (Không ghi từng phím.)
 post_task    : câu hỏi sau mỗi task chính (solved, satisfaction 1-5, scenario_clear, followed_typing, comment).
+scores       : kết quả chấm offline (score_runs.py, evaluator gốc SEATauBench): reward + từng thành phần
+               (db/action/communicate/nl), judge_llm, judge_args, chi phí judge. Xem docs/data_contract.md.
 run_config   : mọi tham số ảnh hưởng kết quả: commit SEATauBench, model agent + args (temperature...), seed,
                lang_id, max_steps, task_plan, sha256 của policy/tools/db/tasks tiếng Việt.
 runs/        : SimulationRun JSON đầy đủ (cùng định dạng `tau2 run`) của phiên kết thúc bình thường.
+withdrawn    : session_id của phiên đã rút lui (schema 1.2). XÓA các phiên này khỏi MỌI bản export cũ đang giữ.
+               Chỉ có session_id: không mã tham gia, không thời điểm.
+participants.share_public: 1 = đồng ý đưa hội thoại ẩn danh vào bộ dữ liệu công khai; 0/trống = KHÔNG công bố.
 runs_partial/: lịch sử đến lượt cuối của phiên bị gián đoạn (lost_session...), {"partial": true, "messages": [...]}.
-Thời gian: epoch giây (UTC) và cột *_iso.
+Thời gian: epoch giây (UTC) và cột *_iso. Schema: file SCHEMA_VERSION; mô tả đầy đủ ở docs/data_contract.md.
 """
 
 
@@ -648,6 +685,7 @@ def admin_export(request: Request):
         row = {"pid": pid(r["code"]), "consent_version": r["consent_version"],
                "consent_iso": _iso(r["consent_at"]), "finished": int(r["finished_at"] is not None)}
         row.update(json.loads(r["survey_json"] or "{}"))
+        row["share_public"] = r.get("share_public")
         participants.append(row)
     sessions = []
     for r in db.all("SELECT * FROM sessions ORDER BY participant, position"):
@@ -664,14 +702,18 @@ def admin_export(request: Request):
     for r in db.all("SELECT * FROM post_task ORDER BY session_id"):
         if r["session_id"] in sids:
             post.append({"session_id": r["session_id"], **json.loads(r["answers_json"]), "created_iso": _iso(r["created_at"])})
-    tables = {"participants": participants, "sessions": sessions, "turns": turns, "post_task": post}
+    scores = [r for r in db.all("SELECT * FROM scores ORDER BY session_id") if r["session_id"] in sids]
+    withdrawn = db.all("SELECT session_id FROM withdrawn_sessions ORDER BY session_id")  # G2, sắp theo id
+    tables = {"participants": participants, "sessions": sessions, "turns": turns, "post_task": post,
+              "scores": scores, "withdrawn": withdrawn}
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("README.txt", EXPORT_README)
+        z.writestr("SCHEMA_VERSION", EXPORT_SCHEMA_VERSION + "\n")
         z.writestr("run_config.jsonl", "\n".join(json.dumps(r, ensure_ascii=False) for r in db.all("SELECT * FROM run_config")))
         for name, rows in tables.items():
-            z.writestr(f"{name}.csv", _csv_bytes(rows))
+            z.writestr(f"{name}.csv", _csv_bytes(rows, EXPORT_COLUMNS.get(name)))
             z.writestr(f"{name}.jsonl", "\n".join(json.dumps(r, ensure_ascii=False) for r in rows))
         for r in db.all("SELECT session_id, status, run_json FROM runs"):
             if r["session_id"] in sids:
@@ -693,8 +735,8 @@ def _reaper():
                 if live and live.busy.acquire(blocking=False):
                     live.env.step(STOP_TOKEN)
                     live.busy.release()
-            except Exception:  # noqa: BLE001
-                logger.exception("reaper")
+            except Exception as e:  # noqa: BLE001
+                _log_exc("reaper", e)
             finalize(sid, "idle_timeout")
 
 
