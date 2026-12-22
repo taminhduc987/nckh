@@ -86,7 +86,8 @@ class SimRunRecord:
     temperature: Optional[float] = 0.0
     top_p: Optional[float] = 1.0
     litellm_version: Optional[str] = None
-    name_lookup_mode: str = "fold"
+    # null = CHƯA nạp name_lookup trong tiến trình này. Chỉ điền giá trị trả về từ `install_qd4_name_lookup()`.
+    name_lookup_mode: Optional[str] = None  # None | "fold" | "exact"
     name_lookup_version: Optional[str] = None
     guideline_sha256: str = ""
     persona_config: dict[str, Any] = field(default_factory=dict)

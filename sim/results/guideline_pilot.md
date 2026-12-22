@@ -2,8 +2,8 @@
 
 - **Nhiệm vụ:** SIM1 — *"Hướng dẫn user simulator tiếng Việt (b)"* (`docs/tasks/sim1.md`)
 - **Người phụ trách:** Hưng (`sim/`)
-- **Ngày lập báo cáo:** 2026-12-21
-- **Trạng thái hiện tại:** **Hoàn tất phần offline (guideline, hợp nhất QD5, kiểm tra mock & đo `diacritic_ratio` trên mẫu câu); CHỜ Đức duyệt chi phí + cấp API key để chạy thật 2 task LLM và CHỜ 1 thành viên đọc 5 hội thoại mẫu.**
+- **Ngày lập báo cáo:** 2026-12-21 (cập nhật 2026-12-22: chạy mock với tau2 đầy đủ, ghi đúng trạng thái `name_lookup`)
+- **Trạng thái hiện tại:** **Hoàn tất phần offline (guideline, hợp nhất QD5, kiểm tra mock ở cả chế độ tau2 đầy đủ lẫn standalone, đo `diacritic_ratio` trên mẫu câu); CHỜ Đức duyệt chi phí + cấp API key để chạy thật 2 task LLM và CHỜ 1 thành viên đọc 5 hội thoại mẫu.**
 
 > **Cảnh báo trung thực dữ liệu:** Mọi số liệu chạy mô phỏng bên dưới đều là **dữ liệu mock (`is_mock: true`)** hoặc **đo trực tiếp trên tập câu ví dụ thực tế** bằng `app/textstats.py::diacritic_ratio`. Chưa có cuộc gọi API trả phí nào được thực hiện; không có số liệu LLM thật hoặc đánh giá con người bịa đặt trong báo cáo này.
 
@@ -25,7 +25,7 @@
    - Judge: `gpt-6-luna` (khác họ với agent).
    - User simulator mốc bắt buộc: `deepinfra/Qwen/Qwen3-235B-A22B-Instruct-2507` (FP8, `temperature: 0.0`, `top_p: 1.0`, chốt cứng provider).
    - Task chạy thử SIM1: **`retail/7`** và **`airline/17`** (cả hai đều `passive_db_pass: false` theo `app/task_plan.json` / QD2; không chọn `retail/67` vì `passive_db_pass: true`).
-   - Tra cứu tên (QD4): `sim/run_tau2_vi.py` gọi `viet_gym/name_lookup.py` (chế độ đọc/import) với `NCKH_NAME_LOOKUP=fold`. *Lưu ý đồng bộ nhánh:* branch local `hungtiqi` hiện ở `8e5180b` chưa có `viet_gym/name_lookup.py` (nằm trên `origin/main` `c7f4e4f`), cần rebase/merge `origin/main` trước khi chạy thật.
+   - Tra cứu tên (QD4): `sim/run_tau2_vi.py` gọi `viet_gym/name_lookup.py` (chế độ đọc/import) với `NCKH_NAME_LOOKUP=fold`. *Đồng bộ nhánh:* `hungtiqi` đã gộp `origin/main` (`c7f4e4f`) ở merge `897f019` nên đã có `viet_gym/name_lookup.py`. `name_lookup_mode` / `name_lookup_version` trong `sim_runs.jsonl` là `null` khi chưa nạp, và chỉ có giá trị khi module đã được nạp thật.
 
 ---
 
@@ -34,7 +34,11 @@
 Chạy lệnh (không gọi API, exit code `0`):
 
 ```powershell
-python sim/smoke_test.py --seatau-dir C:\Users\Admin\OneDrive\Desktop\code\nckh\nckh1\tailieu\SEATauBench
+# Trong venv Python 3.12 đã cài SEATauBench 312f3e6: chạy với tau2 đầy đủ (mục 2.3)
+python sim/smoke_test.py --out-dir <thư_mục_tạm>
+
+# Không cần tau2: chế độ Standalone Mock (mục 2.2)
+python sim/smoke_test.py --standalone-mock --seatau-dir <đường_dẫn_SEATauBench> --out-dir <thư_mục_tạm>
 ```
 
 ### 2.1. Định danh phiên bản guideline
@@ -49,11 +53,11 @@ python sim/smoke_test.py --seatau-dir C:\Users\Admin\OneDrive\Desktop\code\nckh\
 
 ### 2.2. Kết quả smoke test ở chế độ Standalone Mock (`is_mock: true`)
 
-Môi trường máy hiện tại là Python 3.13 chưa cài `tau2` / `litellm` / `PyYAML` (`ModuleNotFoundError: No module named 'yaml'`), nên script chạy ở chế độ Standalone Mock đọc đề bài tiếng Việt thật từ `tailieu/SEATauBench` (`retail/7`, `airline/17`).
+Chế độ này không cần `tau2`: script đọc đề bài tiếng Việt thật từ SEATauBench (`retail/7`, `airline/17`) và ghép với hội thoại mẫu viết sẵn. Chạy lại ngày 2026-12-22 trên Python 3.12.16 bằng `--standalone-mock`, kết quả không đổi. Chế độ này không nạp `name_lookup` nên `name_lookup_mode` và `name_lookup_version` đều là `null`.
 
 - `[OK]` QD5 kiểm tra confound: `khong_dau` chính sạch viết tắt; viết tắt đã tách sang `khong_dau_abbrev`.
 - `[OK]` RQ6 `LeakageSafeFewShotPool`: chặn đúng `same-task`, `held-out participant`, và tẩy PII/ID.
-- `[OK]` Xuất 8 phiên mock tại `sim/outputs/smoke_mock/` (`manifest.json`, `sim_runs.jsonl`, `sim_turns.jsonl`, schema `sim-interface-v1.1`).
+- `[OK]` Xuất 8 phiên mock ra `--out-dir` (mặc định `sim/outputs/smoke_mock/`, không đưa lên git) (`manifest.json`, `sim_runs.jsonl`, `sim_turns.jsonl`, schema `sim-interface-v1.1`).
 
 | Task | Biến thể | `typing_condition` | `turns` | `diacritic_ratio` (mock) | `verb_cv` (mock) | Nguồn |
 | --- | --- | --- | ---: | ---: | ---: | --- |
@@ -66,7 +70,31 @@ Môi trường máy hiện tại là Python 3.13 chưa cài `tau2` / `litellm` /
 | `airline/17` | `vi_user_khong_dau_abbrev` | `khong_dau_abbrev` | 3 | `0.0` | `0.4543` | Mock (không phải LLM thật) |
 | `airline/17` | `vi_user_rq6_improved` | `khong_dau` | 3 | `0.0` | `0.464` | Mock (không phải LLM thật) |
 
-*(Ghi chú: `sim/configs/sim_models.yaml` chưa kiểm tra cú pháp bằng `PyYAML` trên máy hiện tại do thiếu gói `yaml`; cần kiểm tra lại trong venv Python 3.12 trước khi chạy thật.)*
+### 2.3. Kết quả smoke test với tau2 đầy đủ (`is_mock: true`, ngày 2026-12-22)
+
+Môi trường: Windows 11, venv riêng Python 3.12.16, SEATauBench `312f3e6` cài editable với extra `[gym]`. Không đặt API key; LiteLLM trả `mock_response` cố định, không gọi API thật.
+
+- `[OK]` `sim/configs/sim_models.yaml` đọc được bằng `yaml.safe_load`.
+- `[OK]` Đăng ký vào `tau2.registry`: `vi_user_co_dau`, `vi_user_khong_dau`, `vi_user_khong_dau_abbrev`, `vi_user_rq6_improved` và 2 alias cũ `vi_user_diacritics`, `vi_user_no_diacritics`.
+- `[OK]` `install_qd4_name_lookup()` nạp được; script kiểm tra tool `find_user_id_by_name_zip` đã được thay thật, rồi mới ghi mode/version vào bản ghi.
+
+| Task | Biến thể | `typing_condition` | `turns` | `diacritic_ratio` (mock) | `verb_cv` (mock) | `name_lookup` (mode / version) | Nguồn |
+| --- | --- | --- | ---: | ---: | ---: | --- | --- |
+| `retail/7` | `vi_user_co_dau` | `co_dau` | 1 | `0.9286` | — | `fold` / `name-lookup-1` | Mock (không phải LLM thật) |
+| `retail/7` | `vi_user_khong_dau` | `khong_dau` | 1 | `0.0` | — | `fold` / `name-lookup-1` | Mock (không phải LLM thật) |
+| `airline/17` | `vi_user_co_dau` | `co_dau` | 1 | `0.9286` | — | `fold` / `name-lookup-1` | Mock (không phải LLM thật) |
+| `airline/17` | `vi_user_khong_dau` | `khong_dau` | 1 | `0.0` | — | `fold` / `name-lookup-1` | Mock (không phải LLM thật) |
+
+**Giới hạn:** mỗi phiên chỉ có **1 lượt user** và câu trả lời viết sẵn trong script, nên `diacritic_ratio` ở đây là của câu viết sẵn và `verb_cv` không tính được. Bảng này chỉ cho thấy phần nối với tau2 chạy được, **không** cho thấy guideline khiến LLM gõ đúng kiểu.
+
+### 2.4. Kết quả pytest (cùng venv, code ở merge `897f019`, không gọi API thật)
+
+| File | Kết quả |
+| --- | --- |
+| `viet_gym/test_viet_gym_env.py` | 7/7 đạt |
+| `viet_gym/test_llm_retry.py` | 7/7 đạt |
+| `app/tests/test_app.py` | 14/14 đạt |
+| `scripts/vietnamize/test_vietnamize.py` | **Chưa chạy được**: 8/8 lỗi ở khâu chuẩn bị, `OSError: [WinError 1314]` do tài khoản Windows không có quyền tạo symlink. Cần chạy trên Linux/WSL hoặc bật Developer Mode |
 
 ---
 
@@ -112,7 +140,7 @@ Tính từ `sim/cost_estimator.py` theo giá & giả định token của QD1 / `
 
 *Lưu ý:* giá provider cần kiểm tra lại tại thời điểm chạy thật; khi gọi DeepInfra qua LiteLLM phải gọi `litellm.register_model` với giá thật (`$0.09/$0.55` per 1M token). Đức tự nhập API key trên môi trường chạy (không gửi API key qua chat hay lưu vào repo).
 
-### Lệnh chạy thật sau khi Đức duyệt & đồng bộ `origin/main` (trong venv Python 3.12 có SEATauBench `312f3e6`)
+### Lệnh chạy thật sau khi Đức duyệt (trong venv Python 3.12 có SEATauBench `312f3e6`)
 
 ```bash
 # Kiểm tra cú pháp YAML trước khi chạy
@@ -156,8 +184,10 @@ python sim/run_tau2_vi.py run --domain retail --lang-id vi \
 
 ## 7. Việc còn mở & kiểm tra môi trường
 
-- [ ] Đồng bộ `origin/main` (`c7f4e4f`) vào branch làm việc của Hưng trước khi chạy thật để có `viet_gym/name_lookup.py` (QD4).
-- [ ] Xác minh `sim/configs/sim_models.yaml` parse sạch bằng `PyYAML` và kiểm tra đăng ký `vi_user_*` trong venv Python 3.12 của SEATauBench.
+- [x] Đồng bộ `origin/main` (`c7f4e4f`) vào `hungtiqi` để có `viet_gym/name_lookup.py` (QD4): merge `897f019`, 2026-12-22.
+- [x] `sim/configs/sim_models.yaml` đọc được bằng `PyYAML` và `vi_user_*` đăng ký được trong venv Python 3.12.16 (mục 2.3).
+- [x] `sim_runs.jsonl` ghi đúng trạng thái `name_lookup`: giá trị thật khi đã nạp, `null` khi chưa nạp.
+- [ ] Chạy `scripts/vietnamize/test_vietnamize.py` trên máy tạo được symlink (mục 2.4).
 - [ ] Đức duyệt dự toán chạy thử SIM1 (`~$0.0753 USD`) và chạy thử nghiệm với API key do Đức tự cấp.
 - [ ] Một thành viên trong nhóm đọc 5 hội thoại mẫu và điền mục 6.
 - [ ] Quyết định hiệu chỉnh ngưỡng `diacritic_ratio` cho nhóm `co_dau` (thay vì ép `> 0.9`).

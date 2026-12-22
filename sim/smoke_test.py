@@ -2,7 +2,7 @@
 
 Đồng bộ theo:
 - QD2 (`app/task_plan.json`): dùng `retail/7` + `airline/17` (không dùng `retail/67` vì `passive_db_pass=true`).
-- QD4 (`viet_gym/name_lookup.py`): kiểm tra cờ `name_lookup_mode` (`fold`).
+- QD4 (`viet_gym/name_lookup.py`): đường tau2 nạp thật rồi ghi mode/version; standalone mock không nạp nên ghi null.
 - QD5 (`docs/decisions/qd5_sim_analysis_boundary.md`): chuẩn hóa `typing_condition` thành `co_dau` / `khong_dau`
   (+ `khong_dau_abbrev` tách riêng exploratory), schema `sim-interface-v1.1`.
 - `app/textstats.py`: đo `diacritic_ratio` bằng đúng cùng công thức với web.
@@ -45,6 +45,7 @@ from sim.interface import (  # noqa: E402
     summarize_user_turns,
     write_sim_outputs,
 )
+from sim.run_tau2_vi import install_qd4_name_lookup  # noqa: E402
 from sim.vi_user_simulator import (  # noqa: E402
     HAS_TAU2,
     ImprovedVietnameseUserSimulator,
@@ -129,12 +130,20 @@ def _verify_rq6_leakage_guard() -> None:
 def _run_with_tau2_mock() -> tuple[list[SimRunRecord], list[Any], dict[str, Any]]:
     from tau2.data_model.simulation import TextRunConfig
     from tau2.data_model.tasks import Task
+    from tau2.domains.retail.tools import RetailTools
     from tau2.runner.build import build_text_orchestrator
     from tau2.runner.simulation import run_simulation
     from tau2.utils.utils import DATA_DIR
 
     registered = register_vi_users()
     print(f"[OK] Đã đăng ký vào tau2.registry: {registered}")
+
+    lookup = install_qd4_name_lookup()
+    assert lookup is not None, "Không nạp được viet_gym/name_lookup.py (QD4)"
+    # info() trả mode theo biến môi trường cả khi chưa install, nên kiểm tra tool retail đã được vá thật.
+    is_patched = hasattr(RetailTools.find_user_id_by_name_zip, "__nckh_original__")
+    assert is_patched == (lookup["mode"] == "fold"), f"Tool retail không khớp name_lookup={lookup}"
+    print(f"[OK] QD4 name_lookup đã nạp: mode={lookup['mode']}, version={lookup['version']}")
 
     runs: list[SimRunRecord] = []
     all_turns = []
@@ -186,6 +195,8 @@ def _run_with_tau2_mock() -> tuple[list[SimRunRecord], list[Any], dict[str, Any]
                     provider="mock",
                     temperature=0.0,
                     top_p=1.0,
+                    name_lookup_mode=lookup["mode"],
+                    name_lookup_version=lookup["version"],
                     guideline_sha256=guideline_sha256(typing_cond),
                     termination_reason=str(sim_run.termination_reason),
                     n_user_turns=n_u,
@@ -196,6 +207,7 @@ def _run_with_tau2_mock() -> tuple[list[SimRunRecord], list[Any], dict[str, Any]
                 )
             )
             all_turns.extend(turn_recs)
+    assert all((r.name_lookup_mode, r.name_lookup_version) == (lookup["mode"], lookup["version"]) for r in runs)
     return runs, all_turns, raw_runs
 
 
@@ -314,7 +326,6 @@ def _run_standalone_mock(seatau_dir: Path) -> tuple[list[SimRunRecord], list[Any
                     provider="mock",
                     temperature=0.0,
                     top_p=1.0,
-                    name_lookup_mode="fold",
                     guideline_sha256=guideline_sha256(typing_cond),
                     persona_config=persona_dict,
                     termination_reason="user_stop",
@@ -329,6 +340,8 @@ def _run_standalone_mock(seatau_dir: Path) -> tuple[list[SimRunRecord], list[Any
                 )
             )
             all_turns.extend(turn_recs)
+    # Standalone không nạp name_lookup: bản ghi phải là null, không được ghi "fold".
+    assert all(r.name_lookup_mode is None and r.name_lookup_version is None for r in runs)
     return runs, all_turns, raw_runs
 
 
@@ -371,6 +384,9 @@ def main() -> None:
     loaded_runs = load_sim_runs(out_path)
     loaded_turns = load_sim_turns(out_path)
     assert len(loaded_runs) == len(runs) and len(loaded_turns) == len(turns)
+    lookup_values = {(r["name_lookup_mode"], r["name_lookup_version"]) for r in loaded_runs}
+    assert lookup_values == {(r.name_lookup_mode, r.name_lookup_version) for r in runs}
+    print(f"[OK] name_lookup (mode, version) trong sim_runs.jsonl: {sorted(lookup_values, key=str)}")
     print(f"[OK] Đã chạy {len(loaded_runs)} phiên mock trên 2 task ({DEFAULT_SMOKE_TASKS}), xuất tại: {out_path}")
     for r in loaded_runs:
         print(

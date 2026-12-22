@@ -20,7 +20,7 @@ Toàn bộ mã trong `sim/` **kế thừa trực tiếp SEATauBench** (commit `3
 | `cost_estimator.py` | Bộ ước tính chi phí API bắt buộc (theo giả định token QD1 & Qwen route) + `require_cost_approval()` |
 | `interface.py` | Schema **`sim-interface-v1.1`** (`manifest.json`, `sim_runs.jsonl`, `sim_turns.jsonl`, `raw_runs/`) để Cường (`analysis/`) đọc file mà không import `sim/` |
 | `improved_simulator.py`, `rq6_design.md` | Khung 3 trục ablation RQ6 (`ViPersonaProfile`, `LeakageSafeFewShotPool`, `LengthCalibrationConfig`) |
-| `smoke_test.py` | Kiểm tra nhanh 2 task không passive DB (`retail/7`, `airline/17`) bằng mock LLM (0 USD) + in dự toán SIM1/SIM2Q |
+| `smoke_test.py` | Kiểm tra nhanh 2 task không passive DB (`retail/7`, `airline/17`) bằng mock LLM (0 USD): chạy qua tau2 đầy đủ nếu đã cài, không thì Standalone Mock (`--standalone-mock` để ép) + in dự toán SIM1/SIM2Q |
 | `results/guideline_pilot.md` | Báo cáo đầu ra SIM1 (đã kiểm chứng mock + phép đo `textstats.diacritic_ratio`, chờ Đức duyệt chạy API thật & 1 người đọc 5 hội thoại mẫu) |
 
 ---
@@ -52,6 +52,6 @@ python sim/run_tau2_vi.py run \
 ## 4. Hợp đồng dữ liệu với `analysis/` (`sim-interface-v1.1`, không import `sim/`)
 
 - `manifest.json`: `schema_version`, `seatau_commit`, `generated_at_utc`, `n_runs`, `n_turns`, `is_mock`, `typing_conditions`, `files`.
-- `sim_runs.jsonl`: 1 dòng = 1 phiên mô phỏng (`typing_condition` dùng đúng **`co_dau` / `khong_dau` / `khong_dau_abbrev`** như web export `docs/data_contract.md`, kèm `provider`, `quantization`, `temperature`, `top_p`, `litellm_version`, `name_lookup_mode`, `name_lookup_version`, `guideline_sha256`, `input_tokens`, `output_tokens`, `estimated_cost_usd`).
+- `sim_runs.jsonl`: 1 dòng = 1 phiên mô phỏng (`typing_condition` dùng đúng **`co_dau` / `khong_dau` / `khong_dau_abbrev`** như web export `docs/data_contract.md`, kèm `provider`, `quantization`, `temperature`, `top_p`, `litellm_version`, `name_lookup_mode`, `name_lookup_version` (cả hai là `null` nếu phiên chạy không nạp `name_lookup`), `guideline_sha256`, `input_tokens`, `output_tokens`, `estimated_cost_usd`).
 - `sim_turns.jsonl`: 1 dòng = 1 lượt (`diacritic_ratio` tính theo đúng công thức của `app/textstats.py`).
 - `raw_runs/<run_id>.json`: `SimulationRun` JSON gốc để chấm lại bằng `app/score_runs.py --tau2-results` cùng judge với dữ liệu người thật.
