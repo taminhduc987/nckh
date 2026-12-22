@@ -1,0 +1,183 @@
+# Cấu hình chạy simulated user cho NCKH (Simulated users vs người dùng Việt thật)
+# Chuyển từ `analysis/configs/sim_models.yaml` (PR #2) sang `sim/configs/` theo quyết định QD5 (2026-12-16).
+# Đã cập nhật theo:
+#   - QD1 (`docs/decisions/qd1_agent_model.md`, 2026-12-16)
+#   - Qwen route (`docs/decisions/user_sim_qwen_route.md`, 2026-12-16)
+#   - QD2 (`docs/decisions/qd2_task_plan.md`, 2026-12-16)
+#   - QD4 (`docs/decisions/qd4_name_lookup.md`, 2026-12-16)
+#   - QD5 (`docs/decisions/qd5_sim_analysis_boundary.md`, 2026-12-16)
+#
+# LƯU Ý: Không dùng `gpt-4.1-mini`, `gpt-4.1`, `gpt-4o-mini` làm agent/judge chính vì OpenAI
+# tắt API ngày 14/01/2027 (xem qd1_agent_model.md §1 & §5).
+
+seatau:
+  repo: "https://github.com/SEACrowd/SEATauBench"
+  commit: "312f3e6eb87c94ad2554a74cc4f4b96baa6f89f9"
+  lang_id: "vi"
+  max_steps: 200
+  max_errors: 10
+  seed: 300
+  num_trials: 4
+  evaluation_type: "all"
+  name_lookup_mode: "fold"  # QD4: phương án B, dùng chung với web và score_runs.py
+
+# Agent chính (QD1 — chờ xác nhận cuối sau cổng pilot pl0)
+agent:
+  llm: "anthropic/claude-haiku-5-5"
+  llm_args:
+    # KHÔNG gửi temperature cho Haiku 5.5 (khác mặc định sẽ lỗi 400).
+    thinking:
+      type: "disabled"
+  pricing_usd_per_1m:
+    input: 0.10
+    output: 0.50
+    cache_read: 0.01
+    source_date: "2026-12-15 (docs/decisions/qd1_agent_model.md)"
+  fallbacks:
+    - llm: "gpt-6-luna"
+      llm_args:
+        reasoning_effort: "none"
+      pricing_usd_per_1m:
+        input: 0.10
+        output: 0.50
+        cache_read: 0.01
+    - llm: "gpt-5.4-mini"
+      llm_args: {}
+      pricing_usd_per_1m:
+        input: 0.75
+        output: 4.50
+        cache_read: 0.075
+
+# Judge NL_ASSERTION (QD1 — luôn khác họ với agent; chấm cả sim và real 1 lần cùng judge)
+judge:
+  llm: "gpt-6-luna"
+  fallback_if_agent_is_luna: "anthropic/claude-haiku-5-5"
+  pricing_usd_per_1m:
+    input: 0.10
+    output: 0.50
+    cache_read: 0.01
+    source_date: "2026-12-15 (docs/decisions/qd1_agent_model.md)"
+
+# Ước lượng token trung bình mỗi episode (1 task x 1 trial) — cập nhật theo qd1 & user_sim_qwen_route.md
+# Lưu ý: qd1 cảnh báo ước lượng cũ 18k agent input (PR #2) thấp ~8x so với app/pilot.py (~150k)!
+token_estimates_per_episode:
+  agent_input_tokens: 150000
+  agent_output_tokens: 3000
+  user_input_tokens: 15000
+  user_output_tokens: 1000
+  judge_input_tokens: 3500
+  judge_output_tokens: 300
+  nl_assertion_ratio: 0.85
+  usd_to_vnd: 25500
+
+# Các họ model đóng vai simulated user (RQ1)
+# Mốc bắt buộc ĐÃ CHỐT: Qwen3-235B-A22B-Instruct-2507 (FP8, DeepInfra — KHÔNG phải bản gốc Qwen3-235B-A22B)
+user_models:
+  - id: "qwen3-235b-a22b-instruct-2507"
+    family: "qwen"
+    litellm_model: "deepinfra/Qwen/Qwen3-235B-A22B-Instruct-2507"
+    provider: "deepinfra"
+    quantization: "fp8"
+    tier: "standard"
+    is_anchor: true
+    required: true
+    status: "approved_route_sim2q"
+    notes: "Mốc bắt buộc SEATauBench (docs/decisions/user_sim_qwen_route.md). Phải register_model giá thật (0.09/0.55)."
+    llm_args:
+      temperature: 0.0
+      top_p: 1.0
+    pricing_usd_per_1m:
+      input: 0.09
+      output: 0.55
+      source_date: "2026-12-16 (docs/decisions/user_sim_qwen_route.md)"
+    fallbacks:
+      - "openrouter/qwen/qwen3-235b-a22b-2507 (provider=parasail/fp8, allow_fallbacks=false)"
+      - "bedrock/qwen.qwen3-235b-a22b-2507-v1:0"
+
+  # Các họ model còn lại cho SIM2 (chờ chốt sau pl0 & cổng vốn nv5 — kiểm tra còn sống trước khi chạy)
+  - id: "gpt-6-luna"
+    family: "openai"
+    litellm_model: "gpt-6-luna"
+    is_anchor: false
+    required: false
+    status: "candidate_pending_nv5"
+    notes: "Họ OpenAI (thay gpt-4.1 cũ sắp tắt 14/01/2027). Lưu ý kiểm tra self-preference nếu agent/judge cũng dùng gpt-6-luna."
+    llm_args:
+      reasoning_effort: "none"
+    pricing_usd_per_1m:
+      input: 0.10
+      output: 0.50
+
+  - id: "claude-haiku-5-5"
+    family: "anthropic"
+    litellm_model: "anthropic/claude-haiku-5-5"
+    is_anchor: false
+    required: false
+    status: "candidate_pending_nv5"
+    notes: "Họ Anthropic (thay claude-sonnet-4 cũ). Nếu agent cũng là Haiku 5.5 thì báo cáo RQ1 cả khi có và bỏ model cùng họ (qd1 §5.1)."
+    llm_args:
+      thinking:
+        type: "disabled"
+    pricing_usd_per_1m:
+      input: 0.10
+      output: 0.50
+
+  - id: "gemini-2.5-flash"
+    family: "google"
+    litellm_model: "gemini/gemini-2.5-flash"
+    is_anchor: false
+    required: false
+    status: "candidate_pending_nv5"
+    notes: "Họ Google Gemini [Cần kiểm tra lịch ngừng hỗ trợ và giá hiện hành trước khi chạy sim2]."
+    llm_args:
+      temperature: 0.0
+    pricing_usd_per_1m:
+      input: 0.15
+      output: 0.60
+
+  - id: "deepseek-v3.2"
+    family: "deepseek"
+    litellm_model: "openrouter/deepseek/deepseek-v3.2"
+    is_anchor: false
+    required: false
+    status: "candidate_pending_nv5"
+    notes: "Họ DeepSeek [Cần chốt provider cố định trên OpenRouter để đảm bảo tái lập trước khi chạy sim2]."
+    llm_args:
+      temperature: 0.0
+    pricing_usd_per_1m:
+      input: 0.28
+      output: 0.42
+
+# Các biến thể hướng dẫn user simulator (nguồn duy nhất: sim/guidelines/*.md theo QD5)
+conditions:
+  co_dau:
+    user_class: "vi_user_co_dau"
+    prompt_file: "sim/guidelines/vi_diacritics.md"
+    role: "confirmatory"
+    description: "Người dùng Việt nhắn tiếng Việt đầy đủ dấu (không ép văn phong hành chính hay viết tắt)."
+  khong_dau:
+    user_class: "vi_user_khong_dau"
+    prompt_file: "sim/guidelines/vi_no_diacritics.md"
+    role: "confirmatory"
+    description: "Người dùng Việt nhắn hoàn toàn không dấu (ĐÃ BỎ yêu cầu viết tắt & lỗi gõ để tránh confound theo QD5)."
+  khong_dau_abbrev:
+    user_class: "vi_user_khong_dau_abbrev"
+    prompt_file: "sim/guidelines/vi_no_diacritics_chat_abbrev.md"
+    role: "exploratory"
+    description: "Điều kiện thứ 3 tùy chọn: không dấu + viết tắt kiểu chat phổ thông (chỉ exploratory)."
+  default:
+    user_class: "user_simulator"
+    prompt_file: null
+    role: "baseline"
+    description: "Hướng dẫn mặc định của SEATauBench (`tau2 run --lang-id vi`, không sửa)."
+
+# Tập 2 task chạy thử cho SIM1 (KHÔNG chọn task passive_db_pass=true theo qd2_task_plan.md; retail/67 có passive_db_pass=true)
+pilot_tasks:
+  - domain: "retail"
+    task_id: "7"
+    passive_db_pass: false
+    p_en: 0.812
+  - domain: "airline"
+    task_id: "17"
+    passive_db_pass: false
+    p_en: 0.562
