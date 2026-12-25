@@ -59,3 +59,142 @@ def test_load_unified_and_pass_k_tables(synth_paths):
     assert not tables["task_pass_k"].empty
     assert not tables["summary_by_source_condition"].empty
     assert not tables["summary_by_model_condition"].empty
+
+
+def test_real_export_schema_1_2_withdrawn_and_retries(tmp_path):
+    import json
+    import zipfile
+
+    export_dir = tmp_path / "export_v12"
+    export_dir.mkdir()
+    (export_dir / "SCHEMA_VERSION").write_text("1.2\n", encoding="utf-8")
+    (export_dir / "participants.jsonl").write_text(
+        json.dumps({"pid": "p1", "share_public": 1, "region": "Bắc"}) + "\n",
+        encoding="utf-8",
+    )
+    (export_dir / "sessions.jsonl").write_text(
+        "\n".join(
+            [
+                json.dumps(
+                    {
+                        "id": "s_keep",
+                        "participant": "p1",
+                        "domain": "retail",
+                        "task_id": "67",
+                        "position": 1,
+                        "is_practice": 0,
+                        "typing_condition": "co_dau",
+                        "end_reason": "user_end",
+                        "reward": 1.0,
+                        "agent_llm": "anthropic/claude-haiku-5-5",
+                        "llm_retries": 2,
+                    }
+                ),
+                json.dumps(
+                    {
+                        "id": "s_withdrawn",
+                        "participant": "p1",
+                        "domain": "retail",
+                        "task_id": "68",
+                        "position": 2,
+                        "is_practice": 0,
+                        "typing_condition": "khong_dau",
+                        "end_reason": "user_end",
+                        "reward": 0.0,
+                        "agent_llm": "anthropic/claude-haiku-5-5",
+                        "llm_retries": 0,
+                    }
+                ),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    (export_dir / "withdrawn.jsonl").write_text(
+        json.dumps({"session_id": "s_withdrawn"}) + "\n",
+        encoding="utf-8",
+    )
+
+    df = load_real_export(export_dir)
+    assert list(df["episode_id"]) == ["s_keep"]
+    assert df.loc[0, "llm_retries"] == 2
+    assert df.loc[0, "share_public"] == 1
+    assert df.loc[0, "schema_version"] == "1.2"
+
+
+def test_load_sim_interface_v1_directory(tmp_path):
+    import json
+
+    sim_dir = tmp_path / "sim_v1"
+    sim_dir.mkdir()
+    (sim_dir / "manifest.json").write_text(
+        json.dumps(
+            {
+                "schema_version": "sim-interface-v1",
+                "seatau_commit": "312f3e6eb87c94ad2554a74cc4f4b96baa6f89f9",
+                "n_runs": 2,
+                "n_turns": 2,
+            }
+        ),
+        encoding="utf-8",
+    )
+    (sim_dir / "sim_runs.jsonl").write_text(
+        "\n".join(
+            [
+                json.dumps(
+                    {
+                        "run_id": "r1",
+                        "typing_condition": "diacritics",
+                        "domain": "retail",
+                        "task_id": "67",
+                        "trial": 0,
+                        "agent_llm": "anthropic/claude-haiku-5-5",
+                        "user_llm": "Qwen3-235B-A22B-Instruct-2507",
+                        "termination_reason": "user_stop",
+                        "reward": 1.0,
+                        "n_user_turns": 3,
+                        "mean_diacritic_ratio": 0.95,
+                        "agent_cost_usd": 0.017,
+                        "user_cost_usd": 0.01,
+                    }
+                ),
+                json.dumps(
+                    {
+                        "run_id": "r2",
+                        "typing_condition": "no_diacritics",
+                        "domain": "airline",
+                        "task_id": "17",
+                        "trial": 0,
+                        "agent_llm": "anthropic/claude-haiku-5-5",
+                        "user_llm": "Qwen3-235B-A22B-Instruct-2507",
+                        "termination_reason": "user_stop",
+                        "reward": 0.0,
+                        "n_user_turns": 4,
+                        "mean_diacritic_ratio": 0.02,
+                        "agent_cost_usd": 0.018,
+                        "user_cost_usd": 0.012,
+                    }
+                ),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    (sim_dir / "sim_turns.jsonl").write_text(
+        "\n".join(
+            [
+                json.dumps({"run_id": "r1", "turn": 0, "role": "user", "n_chars": 40, "diacritic_ratio": 0.95}),
+                json.dumps({"run_id": "r2", "turn": 0, "role": "user", "n_chars": 35, "diacritic_ratio": 0.02}),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    df = load_sim_results(sim_dir)
+    assert list(df.columns) == UNIFIED_COLUMNS
+    assert len(df) == 2
+    assert set(df["condition"]) == {"co_dau", "khong_dau"}
+    assert (df["model_family"] == "qwen").all()
+    assert (df["schema_version"] == "sim-interface-v1").all()
+    assert df.loc[df["episode_id"] == "r1", "mean_chars_per_turn"].iloc[0] == 40.0

@@ -102,7 +102,7 @@ def generate_synthetic_dataset(
     tasks_per_participant: int = 4,
     sim_trials: int = 4,
     seed: int = 2026,
-    agent_llm: str = "gpt-4.1-mini",
+    agent_llm: str = "anthropic/claude-haiku-5-5",
     seatau_commit: str = "312f3e6eb87c94ad2554a74cc4f4b96baa6f89f9",
 ) -> dict[str, Path]:
     """Create both a synthetic real export zip and synthetic sim results tree in `out_dir`.
@@ -166,6 +166,7 @@ def generate_synthetic_dataset(
                 "consent_iso": "2026-12-08T10:00:00Z",
                 "finished": 1,
                 **survey,
+                "share_public": int(rng.integers(0, 2)),
             }
         )
 
@@ -193,6 +194,7 @@ def generate_synthetic_dataset(
                 "completion_tokens": 400,
                 "agent_llm": agent_llm,
                 "error": None,
+                "llm_retries": 0,
             }
         )
 
@@ -224,6 +226,7 @@ def generate_synthetic_dataset(
                         "n_paste_blocked": 0,
                         "agent_latency_ms": int(rng.integers(600, 2200)),
                         "agent_cost": 0.0025,
+                        "llm_retries": 0,
                     }
                 )
                 msgs.append({"role": "user", "content": text})
@@ -277,7 +280,7 @@ def generate_synthetic_dataset(
                     "scored_at": "2026-12-08T12:00:00Z",
                     "scorer_version": "nckh-scoring-1",
                     "eval_type": "all",
-                    "judge_llm": "gpt-4.1-mini",
+                    "judge_llm": "gpt-6-luna",
                     "judge_args": json.dumps({"temperature": 0.0}),
                     "judge_calls": 1,
                     "judge_cost": 0.0018,
@@ -312,8 +315,8 @@ def generate_synthetic_dataset(
 
     real_zip = out / "synthetic_real_export.zip"
     with zipfile.ZipFile(real_zip, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("SCHEMA_VERSION", "1.0\n")
-        z.writestr("README.txt", "Synthetic NCKH web export (schema 1.0) for pipeline testing.\n")
+        z.writestr("SCHEMA_VERSION", "1.2\n")
+        z.writestr("README.txt", "Synthetic NCKH web export (schema 1.2) for pipeline testing.\n")
         z.writestr("run_config.jsonl", json.dumps(run_config_row, ensure_ascii=False) + "\n")
         for name, rows in (
             ("participants", participants),

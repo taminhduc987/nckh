@@ -1,27 +1,31 @@
-"""Unified data loader for real human exports (web /admin/export) and simulated user runs (tau2 run).
+"""Unified data loader for real human exports (web /admin/export) and simulated user runs.
 
-Inferred real-user export contract (from `app/main.py:/admin/export`, `app/db.py`, `app/tests/test_app.py`):
+Real-user export contract (`docs/data_contract.md`, schema 1.2):
   Zip archive (`nckh_export_<config_hash>_<stamp>.zip`) or extracted directory containing:
+    - `SCHEMA_VERSION`: e.g. `1.2`
     - `run_config.jsonl`: {"config_hash", "config_json" (JSON str), "created_at"}
-    - `participants.csv` / `participants.jsonl`: pid, consent_version, consent_iso, finished,
-        age_band, region, device, ime, habit, shop_freq
-    - `sessions.csv` / `sessions.jsonl`: id, participant (=pid), config_hash, domain, task_id,
-        position, is_practice, typing_condition, started_at, ended_at, started_iso, ended_iso,
+    - `participants.csv/.jsonl`: pid, consent_version, consent_iso, finished,
+        age_band, region, device, ime, habit, shop_freq, share_public (1.2)
+    - `sessions.csv/.jsonl`: id, participant (=pid), config_hash, domain, task_id,
+        position, is_practice, typing_condition, started_at, ended_at,
         end_reason, n_user_turns, reward, agent_cost, prompt_tokens, completion_tokens,
-        agent_llm, error
-    - `turns.csv` / `turns.jsonl`: session_id, turn, sent_at, sent_iso, n_chars,
-        diacritic_ratio, compose_ms, n_deletes, n_paste_blocked, agent_latency_ms, agent_cost
-    - `post_task.csv` / `post_task.jsonl`: session_id, solved, satisfaction, scenario_clear,
+        agent_llm, error, started_iso, ended_iso, llm_retries (1.1)
+    - `turns.csv/.jsonl`: session_id, turn, sent_at, n_chars, diacritic_ratio,
+        compose_ms, n_deletes, n_paste_blocked, agent_latency_ms, agent_cost,
+        sent_iso, llm_retries (1.1)
+    - `post_task.csv/.jsonl`: session_id, solved, satisfaction, scenario_clear,
         followed_typing, comment, created_iso
+    - `scores.csv/.jsonl`: offline SEATauBench evaluation results (`app/score_runs.py`)
+    - `withdrawn.csv/.jsonl` (1.2): withdrawn `session_id`s (MUST be excluded from analysis)
     - `runs/<session_id>.json`: full tau2 SimulationRun JSON
     - `runs_partial/<session_id>.json`: partial transcript JSON
 
-Simulated-user contract (produced by `analysis/run_sim.py` wrapping `tau2 run --lang-id vi`):
-  Directory (or tree of directories) containing:
-    - `run_manifest.json` (metadata: model_id, model_family, user_llm, agent_llm, condition,
-        seatau_commit, seed, num_trials, domain, results_file, ...)
-    - tau2 Results JSON (`info`, `simulations` list of SimulationRun dicts)
-  Also supports loading raw tau2 Results JSON files directly (with inferred or explicit metadata).
+Simulated-user contract (per `docs/decisions/qd5_sim_analysis_boundary.md`, no `sim` import):
+  Primary: `sim-interface-v1` directory produced by `sim/` containing:
+    - `manifest.json` (`schema_version: "sim-interface-v1"`, `seatau_commit`, ...)
+    - `sim_runs.jsonl` (one `SimRunRecord` per line)
+    - `sim_turns.jsonl` (optional, one `SimTurnRecord` per line)
+  Fallback: raw tau2 Results JSON files (with optional `run_manifest.json`).
 """
 
 from __future__ import annotations
@@ -100,6 +104,7 @@ UNIFIED_COLUMNS = [
     "prompt_tokens",
     "completion_tokens",
     "duration_s",
+    "llm_retries",          # schema 1.1: total LLM retries in session (NaN if pre-1.1 or sim)
     # Real-user covariates (NaN for sim)
     "region",
     "age_band",
@@ -107,6 +112,7 @@ UNIFIED_COLUMNS = [
     "ime",
     "habit",
     "shop_freq",
+    "share_public",         # schema 1.2: 1 = consented to public anonymized release, 0/NaN = controlled only
     "solved_self_report",
     "satisfaction",
     "scenario_clear",
@@ -242,7 +248,7 @@ def load_real_export(
     only_completed: bool = False,
     allow_stub_judge: bool = False,
 ) -> pd.DataFrame:
-    """Load real-user sessions from a web `/admin/export` zip or directory (data_contract v1.0)."""
+    """Load real-user sessions from a web `/admin/export` zip or directory (data_contract 1.0–1.2)."""
     with _ExportReader(path) as reader:
         schema_version = (
             reader.read_text("SCHEMA_VERSION").strip() if reader.exists("SCHEMA_VERSION") else "0.9"
@@ -251,8 +257,11 @@ def load_real_export(
         participants = reader.read_table("participants")
         turns = reader.read_table("turns")
         post_task = reader.read_table("post_task")
-        scores = reader.read_table("scores")  # data_contract v1.0
+        scores = reader.read_table("scores")  # data_contract v1.0+
+        withdrawn = reader.read_table("withdrawn")  # data_contract v1.2+
         run_configs = reader.read_table("run_config")
+
+        withdrawn_sids = {str(w.get("session_id")) for w in withdrawn if w.get("session_id")}
 
         cfg_by_hash: dict[str, dict[str, Any]] = {}
         passive_keys = set(KNOWN_PASSIVE_DB_PASS)
@@ -285,6 +294,9 @@ def load_real_export(
                 continue
 
             sid = str(s["id"])
+            if sid in withdrawn_sids:
+                # Per docs/data_contract.md §1 (schema 1.2): MUST exclude withdrawn sessions
+                continue
             pid = str(s["participant"])
             domain = str(s["domain"])
             task_id = str(s["task_id"])
@@ -326,6 +338,11 @@ def load_real_export(
             del_vals = [v for v in del_vals if not np.isnan(v)]
             paste_vals = [_safe_float(t.get("n_paste_blocked")) for t in s_turns]
             paste_vals = [v for v in paste_vals if not np.isnan(v)]
+            turn_retry_vals = [_safe_float(t.get("llm_retries")) for t in s_turns]
+            turn_retry_vals = [v for v in turn_retry_vals if not np.isnan(v)]
+            session_retries = _safe_float(s.get("llm_retries"))
+            if np.isnan(session_retries) and turn_retry_vals:
+                session_retries = float(np.sum(turn_retry_vals))
 
             started_at = _safe_float(s.get("started_at"))
             ended_at = _safe_float(s.get("ended_at"))
@@ -381,12 +398,14 @@ def load_real_export(
                     "prompt_tokens": _safe_float(s.get("prompt_tokens")),
                     "completion_tokens": _safe_float(s.get("completion_tokens")),
                     "duration_s": duration_s,
+                    "llm_retries": session_retries,
                     "region": pinfo.get("region"),
                     "age_band": pinfo.get("age_band"),
                     "device": pinfo.get("device"),
                     "ime": pinfo.get("ime"),
                     "habit": pinfo.get("habit"),
                     "shop_freq": pinfo.get("shop_freq"),
+                    "share_public": _safe_int(pinfo.get("share_public")),
                     "solved_self_report": post.get("solved"),
                     "satisfaction": _safe_float(post.get("satisfaction")),
                     "scenario_clear": post.get("scenario_clear"),
@@ -497,12 +516,14 @@ def _load_tau2_results_file(
                 "prompt_tokens": tstats["prompt_tokens"],
                 "completion_tokens": tstats["completion_tokens"],
                 "duration_s": _safe_float(sim.get("duration")),
+                "llm_retries": float("nan"),
                 "region": None,
                 "age_band": None,
                 "device": None,
                 "ime": None,
                 "habit": None,
                 "shop_freq": None,
+                "share_public": float("nan"),
                 "solved_self_report": None,
                 "satisfaction": float("nan"),
                 "scenario_clear": None,
@@ -531,8 +552,110 @@ def check_sim_real_parity(df: pd.DataFrame) -> dict[str, Any]:
     return {"ok": len(warnings_list) == 0, "warnings": warnings_list}
 
 
+def _load_sim_interface_v1(
+    runs_path: Path,
+    manifest: dict[str, Any] | None = None,
+    turns_path: Path | None = None,
+) -> list[dict[str, Any]]:
+    """Read `sim_runs.jsonl` (+ optional `sim_turns.jsonl` & `manifest.json`) without importing `sim`."""
+    m = manifest or {}
+    runs = _read_jsonl_text(runs_path.read_text(encoding="utf-8-sig"))
+
+    turns_by_rid: dict[str, list[dict[str, Any]]] = {}
+    if turns_path is not None and turns_path.exists():
+        for t in _read_jsonl_text(turns_path.read_text(encoding="utf-8-sig")):
+            rid = str(t.get("run_id") or "")
+            if rid:
+                turns_by_rid.setdefault(rid, []).append(t)
+
+    rows: list[dict[str, Any]] = []
+    for idx, r in enumerate(runs):
+        run_id = str(r.get("run_id") or f"sim_v1_{idx}")
+        domain = str(r.get("domain") or "unknown")
+        task_id = str(r.get("task_id") or "")
+        task_key = f"{domain}:{task_id}"
+        user_llm = str(r.get("user_llm") or "unknown_sim")
+        model_family = _infer_model_family(user_llm)
+        agent_llm = str(r.get("agent_llm") or "")
+        condition = normalize_condition(r.get("typing_condition") or "default")
+        trial = _safe_int(r.get("trial"))
+        if np.isnan(trial):
+            trial = idx
+        term = str(r.get("termination_reason") or "")
+        completed = int(term in NORMAL_END_REASONS)
+        reward = _safe_float(r.get("reward"))
+
+        r_turns = [t for t in turns_by_rid.get(run_id, []) if t.get("role") == "user"]
+        char_vals = [_safe_float(t.get("n_chars")) for t in r_turns]
+        char_vals = [v for v in char_vals if not np.isnan(v)]
+        mean_dr = _safe_float(r.get("mean_diacritic_ratio"))
+        if np.isnan(mean_dr) and r_turns:
+            dr_vals = [_safe_float(t.get("diacritic_ratio")) for t in r_turns]
+            dr_vals = [v for v in dr_vals if not np.isnan(v)]
+            mean_dr = float(np.mean(dr_vals)) if dr_vals else float("nan")
+
+        rows.append(
+            {
+                "episode_id": run_id,
+                "source": "sim",
+                "model": user_llm,
+                "model_family": model_family,
+                "agent_llm": agent_llm,
+                "participant_id": f"sim:{user_llm}:{condition}:t{int(trial)}",
+                "domain": domain,
+                "task_id": task_id,
+                "task_key": task_key,
+                "passive_db_pass": int(task_key in KNOWN_PASSIVE_DB_PASS),
+                "condition": condition,
+                "trial_id": int(trial),
+                "position": float("nan"),
+                "is_practice": 0,
+                "completed": completed,
+                "end_reason": term,
+                "reward": reward,
+                "success": is_successful(reward),
+                "eval_type": str(r.get("eval_type") or m.get("eval_type") or "all"),
+                "judge_llm": str(r.get("judge_llm") or m.get("judge_llm") or ""),
+                "reward_basis": str(r.get("reward_basis") or ""),
+                "db_reward": _safe_float(r.get("db_reward")),
+                "nl_reward": _safe_float(r.get("nl_reward")),
+                "communicate_reward": _safe_float(r.get("communicate_reward")),
+                "language_correctness": _safe_float(r.get("language_correctness")),
+                "n_user_turns": _safe_float(r.get("n_user_turns")),
+                "mean_diacritic_ratio": mean_dr,
+                "mean_chars_per_turn": float(np.mean(char_vals)) if char_vals else float("nan"),
+                "mean_compose_ms": float("nan"),
+                "total_deletes": float("nan"),
+                "total_paste_blocked": float("nan"),
+                "mean_agent_latency_ms": float("nan"),
+                "agent_cost": _safe_float(r.get("agent_cost_usd")),
+                "user_cost": _safe_float(r.get("user_cost_usd")),
+                "prompt_tokens": _safe_float(r.get("prompt_tokens")),
+                "completion_tokens": _safe_float(r.get("completion_tokens")),
+                "duration_s": _safe_float(r.get("duration_s")),
+                "llm_retries": float("nan"),
+                "region": None,
+                "age_band": None,
+                "device": None,
+                "ime": None,
+                "habit": None,
+                "shop_freq": None,
+                "share_public": float("nan"),
+                "solved_self_report": None,
+                "satisfaction": float("nan"),
+                "scenario_clear": None,
+                "followed_typing": None,
+                "seatau_commit": str(r.get("seatau_commit") or m.get("seatau_commit") or ""),
+                "tau2_data_dir": str(r.get("tau2_data_dir") or m.get("tau2_data_dir") or ""),
+                "schema_version": str(r.get("schema_version") or m.get("schema_version") or "sim-interface-v1"),
+                "config_hash": str(r.get("guideline_sha256") or ""),
+            }
+        )
+    return rows
+
+
 def load_sim_results(paths: str | Path | Sequence[str | Path]) -> pd.DataFrame:
-    """Load simulated user runs from manifest directories or raw tau2 Results JSON files."""
+    """Load simulated user runs from `sim-interface-v1` dirs (`sim_runs.jsonl`) or tau2 Results JSON."""
     if isinstance(paths, (str, Path)):
         paths = [paths]
 
@@ -545,6 +668,12 @@ def load_sim_results(paths: str | Path | Sequence[str | Path]) -> pd.DataFrame:
             raise FileNotFoundError(f"Sim results path not found: {p}")
 
         if p.is_file():
+            if p.name == "sim_runs.jsonl" or p.suffix.lower() == ".jsonl":
+                mf_v1 = p.parent / "manifest.json"
+                manifest = json.loads(mf_v1.read_text(encoding="utf-8")) if mf_v1.exists() else None
+                turns_p = p.parent / "sim_turns.jsonl"
+                all_rows.extend(_load_sim_interface_v1(p, manifest, turns_p if turns_p.exists() else None))
+                continue
             manifest = None
             mf = p.parent / "run_manifest.json"
             if mf.exists():
@@ -552,7 +681,18 @@ def load_sim_results(paths: str | Path | Sequence[str | Path]) -> pd.DataFrame:
             all_rows.extend(_load_tau2_results_file(p, manifest))
             continue
 
-        # Directory: discover all run_manifest.json files recursively first
+        # 1. Primary: `sim-interface-v1` directories (`sim_runs.jsonl` + optional `manifest.json`)
+        for srf in sorted(p.rglob("sim_runs.jsonl")):
+            resolved = srf.resolve()
+            if resolved in seen_files:
+                continue
+            seen_files.add(resolved)
+            mf_v1 = srf.parent / "manifest.json"
+            manifest = json.loads(mf_v1.read_text(encoding="utf-8")) if mf_v1.exists() else None
+            turns_p = srf.parent / "sim_turns.jsonl"
+            all_rows.extend(_load_sim_interface_v1(srf, manifest, turns_p if turns_p.exists() else None))
+
+        # 2. Fallback: legacy `run_manifest.json` + tau2 Results JSON
         manifests = sorted(p.rglob("run_manifest.json"))
         for mf in manifests:
             m = json.loads(mf.read_text(encoding="utf-8"))
