@@ -16,6 +16,8 @@ Thư mục này chứa pipeline nạp dữ liệu thống nhất (`sim` + `real`
   - **Exploratory** (tách riêng, không gộp vào họ FWER confirmatory; báo cáo BH-FDR riêng):
     - So sánh toàn bộ 5 họ model user × kiểu gõ, chia theo miền (`retail` vs `airline`), manipulation check (`mean_diacritic_ratio`), phân nhóm người thật (`region`, `device`, `ime`, `habit`, `position`), lý do kết thúc phiên.
 - `synthetic_data.py` & `tests/`: Bộ sinh dữ liệu giả khớp `docs/data_contract.md` (schema `1.2`) + QD1 (`anthropic/claude-haiku-5-5`, judge `gpt-6-luna`) và test suite `pytest`.
+- `power_sim.py`: Mô phỏng power / cỡ mẫu & MDE (`pl4`) có seed cố định, nhận tham số từ export pilot (`--pilot-real`) và xuất `analysis/reports/power.md`.
+- `preregistration.md`: Bản nháp kế hoạch phân tích đăng ký trước (`pt1`) cho OSF.
 
 ## 2. Hợp đồng dữ liệu đầu vào
 
