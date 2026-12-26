@@ -1,4 +1,4 @@
-<!-- Sinh tự động từ Bảng việc NCKH ngày 2026-12-16. Đừng sửa tay file này: sửa trên Bảng việc (https://claude.ai/artifact/SKmyRvw4C5irYkdLPcv3kz) rồi sinh lại bằng scripts/tracker/gen_repo_tasks.py. -->
+<!-- Sinh tự động từ Bảng việc NCKH ngày 2026-12-21. Đừng sửa tay file này: sửa trên Bảng việc (https://claude.ai/artifact/SKmyRvw4C5irYkdLPcv3kz) rồi sinh lại bằng scripts/tracker/gen_repo_tasks.py. -->
 
 # Danh sách nhiệm vụ
 
@@ -31,6 +31,7 @@ AI không đọc được repo (AI chat thường) thì dùng nút "Chép brief 
 | [WEB5](web5.md) | Host thu thật: chọn gói Render + Neon | Đức | Web & chấm điểm |
 | [WEB6](web6.md) | Đóng băng UI + config trước thu thật | Đức | Web & chấm điểm |
 | [SIM1](sim1.md) | Hướng dẫn user simulator tiếng Việt (b) | Hưng | Simulated users |
+| [SIM2Q](sim2q.md) | RQ1 phần Qwen: chạy sớm mốc Qwen3-235B-A22B-Instruct-2507 (trần 2 USD) | Hưng | Simulated users |
 | [SIM2](sim2.md) | Chạy RQ1: 4–5 họ model đóng vai user | Hưng | Simulated users |
 | [SIM3](sim3.md) | Improved simulator cho RQ6 | Hưng | Simulated users |
 | [SIM4](sim4.md) | Hoàn thiện và merge PR #2 pipeline analysis | Cường | Simulated users |
