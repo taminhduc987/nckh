@@ -246,7 +246,7 @@ def write_manifest(path: Path, data: dict[str, Any]) -> None:
 
 
 def execute(cfg, model, agent, tasks, *, out: Path, trials: int, cap: float, mock: bool, concurrency: int,
-            allow_partial: bool, provider_info: dict[str, Any]) -> dict[str, Any]:
+            allow_partial: bool, provider_info: dict[str, Any], rq6: Optional[tuple[str, Path]] = None) -> dict[str, Any]:
     from tau2.data_model.simulation import Results, TextRunConfig
     from tau2.runner import batch
     import llm_retry
@@ -259,6 +259,11 @@ def execute(cfg, model, agent, tasks, *, out: Path, trials: int, cap: float, moc
     disable_inline_judge()
     register_prices([model, agent])
     locked = build_locked(cfg, model, agent, tasks, mock=mock)
+    users = CONDITIONS
+    if rq6:  # RQ6: đổi user sang một arm cải tiến, mọi thứ khác giữ nguyên
+        from sim.improved import arms
+        users = arms.register(*rq6)
+        locked["rq6"] = {"arm": rq6[0], "fit_sha256": arms.sha(arms.read_json(rq6[1] / "fit.json"))}
 
     out.mkdir(parents=True, exist_ok=True)
     manifest_path = out / "run_manifest.json"
@@ -302,7 +307,7 @@ def execute(cfg, model, agent, tasks, *, out: Path, trials: int, cap: float, moc
                 if mock:
                     user_args["mock_response"], agent_args["mock_response"] = MOCK_USER[c], MOCK_AGENT
                 batch.run_domain(TextRunConfig(
-                    domain=d, lang_id="vi", task_ids=by_domain[d], num_trials=k, user=CONDITIONS[c],
+                    domain=d, lang_id="vi", task_ids=by_domain[d], num_trials=k, user=users[c],
                     llm_user=model["litellm_model"], llm_args_user=user_args, llm_agent=agent["llm"],
                     llm_args_agent=agent_args, max_steps=locked["max_steps"], max_errors=locked["max_errors"],
                     seed=locked["base_seed"], save_to=str(raw[d, c].resolve()), max_concurrency=concurrency,
@@ -355,6 +360,8 @@ def main() -> int:
     ap.add_argument("--cap-usd", type=float, help="trần chi phí; chỉ được HẠ so với trần đã duyệt trong cấu hình")
     ap.add_argument("--concurrency", type=int, default=4)
     ap.add_argument("--allow-partial", action="store_true", help="dự kiến vượt trần vẫn chạy tiếp tới khi chạm trần")
+    ap.add_argument("--rq6-arm", help="chạy simulator cải tiến: len | style | persona | all (cần --rq6-fit)")
+    ap.add_argument("--rq6-fit", type=Path, help="thư mục do `python -m sim.improved fit` tạo ra")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--yes", action="store_true", help="GỌI API THẬT, tốn tiền (chỉ sau khi Đức duyệt)")
     g.add_argument("--mock", action="store_true", help="mock LLM, không ra mạng")
@@ -369,7 +376,10 @@ def main() -> int:
         return 0
     model, agent, tasks = pick_model(cfg, a.model), pick_agent(cfg, a.agent), load_tasks(a.tasks)
     trials = a.trials or cfg["seatau"]["num_trials"]
-    approved = model.get("approved_cap_usd")
+    if bool(a.rq6_arm) != bool(a.rq6_fit):
+        raise SystemExit("--rq6-arm và --rq6-fit phải đi cùng nhau.")
+    # trần của SIM2Q/SIM2 không dùng cho RQ6
+    approved = cfg["rq6"]["approved_cap_usd"] if a.rq6_arm else model.get("approved_cap_usd")
     if a.cap_usd is not None and approved is not None and a.cap_usd > approved:
         raise SystemExit(f"--cap-usd {a.cap_usd} cao hơn trần đã duyệt {approved}.")
     cap = a.cap_usd if a.cap_usd is not None else approved
@@ -387,18 +397,25 @@ def main() -> int:
         provider_info: dict[str, Any] = {"checked": False}
         if a.yes:
             if approved is None:
-                raise PreflightError(f"`{model['id']}` chưa có `approved_cap_usd` trong sim_models.yaml (Đức chưa duyệt chi).")
+                raise PreflightError(f"`{model['id']}` {'(RQ6) ' if a.rq6_arm else ''}chưa có `approved_cap_usd` trong sim_models.yaml (Đức chưa duyệt chi).")
             if a.agent is None:
                 raise PreflightError("Phải ghi rõ --agent: đúng model đã chốt ở pl0 và đang dùng trên web.")
             if min(r["total"] for r in est.values()) > cap:
                 raise PreflightError("Kịch bản rẻ nhất cũng vượt trần: không chạy.")
+            if a.rq6_arm:
+                from sim.improved import arms
+                try:
+                    arms.check_real_run(a.rq6_arm, a.rq6_fit)
+                except arms.LeakageError as e:
+                    raise PreflightError(str(e)) from e
             check_keys(model["provider"], agent["provider"])
             provider_info = check_provider(model)
         elif a.out is None:
             raise PreflightError("--mock cần --out (thư mục tạm), để không lẫn với kết quả thật.")
-        out = a.out or REPO_ROOT / "sim" / "results" / "rq1" / model["results_dir"]
+        out = a.out or REPO_ROOT / "sim" / "results" / ("rq6" if a.rq6_arm else "rq1") / (a.rq6_arm or model["results_dir"])
         m = execute(cfg, model, agent, tasks, out=out, trials=trials, cap=cap if cap is not None else 1.0, mock=a.mock,
-                    concurrency=a.concurrency, allow_partial=a.allow_partial, provider_info=provider_info)
+                    concurrency=a.concurrency, allow_partial=a.allow_partial, provider_info=provider_info,
+                    rq6=(a.rq6_arm, a.rq6_fit) if a.rq6_arm else None)
     except PreflightError as e:
         print(f"\nDỪNG, chưa gọi API: {e}")
         return 2

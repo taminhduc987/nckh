@@ -20,6 +20,7 @@ Toàn bộ mã trong `sim/` **kế thừa trực tiếp SEATauBench** (commit `3
 | `cost_estimator.py` | Bộ ước tính chi phí API bắt buộc (theo giả định token QD1 & Qwen route) + `require_cost_approval()` |
 | `interface.py` | Schema **`sim-interface-v1.1`** (`manifest.json`, `sim_runs.jsonl`, `sim_turns.jsonl`, `raw_runs/`) để Cường (`analysis/`) đọc file mà không import `sim/` |
 | `improved_simulator.py`, `rq6_design.md` | Khung 3 trục ablation RQ6 (`ViPersonaProfile`, `LeakageSafeFewShotPool`, `LengthCalibrationConfig`) |
+| `improved/` | RQ6 (SIM3): chia train/test theo người, học cải tiến từ train, khóa tập test, đo thu hẹp kèm CI. Xem `results/rq6/README.md` |
 | `smoke_test.py` | Kiểm tra nhanh 2 task không passive DB (`retail/7`, `airline/17`) bằng mock LLM (0 USD): chạy qua tau2 đầy đủ nếu đã cài, không thì Standalone Mock (`--standalone-mock` để ép) + in dự toán SIM1/SIM2Q |
 | `run_rq1.py` | Runner RQ1 (SIM2Q/SIM2): mặc định chỉ in ước tính, trần chi phí cứng, khóa cấu hình, ghi `run_manifest.json`. Xem `results/rq1/README.md` |
 | `budget.py` | Đếm tiền từng lời gọi LLM và chặn trước khi vượt trần |

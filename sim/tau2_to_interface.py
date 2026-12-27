@@ -35,6 +35,17 @@ VARIANT_CONDITION = {
 }
 
 
+def condition_of(variant: str) -> str:
+    """Kiểu gõ của biến thể, gồm cả các arm RQ6 `vi_user_rq6_<arm>_<kiểu gõ>`."""
+    if variant in VARIANT_CONDITION:
+        return VARIANT_CONDITION[variant]
+    if variant.startswith("vi_user_rq6_"):
+        for c in ("khong_dau", "co_dau"):
+            if variant.endswith("_" + c):
+                return c
+    raise ValueError(f"User `{variant}` không phải biến thể tiếng Việt của sim/: {sorted(VARIANT_CONDITION)}")
+
+
 def load_scores(path: Optional[Path]) -> dict[str, dict[str, str]]:
     if path is None:
         return {}
@@ -66,9 +77,7 @@ def convert_results(
     """meta: provider, quantization, litellm_version, name_lookup_mode/version, seatau_commit (từ run_manifest.json)."""
     info = results["info"]
     variant = info["user_info"]["implementation"]
-    if variant not in VARIANT_CONDITION:
-        raise ValueError(f"User `{variant}` không phải biến thể tiếng Việt của sim/: {sorted(VARIANT_CONDITION)}")
-    condition = VARIANT_CONDITION[variant]
+    condition = condition_of(variant)
     domain = info["environment_info"]["domain_name"]
     user_args = info["user_info"].get("llm_args") or {}
     agent_args = info["agent_info"].get("llm_args") or {}

@@ -1,5 +1,7 @@
 # Thiết kế Improved User Simulator cho RQ6 (Training-Free Ablation Framework)
 
+> Quy trình chạy, chống rò dữ liệu và cách đo: `sim/results/rq6/README.md`.
+
 ## 1. Động lực và căn cứ học thuật
 
 Các kết quả thực nghiệm gần đây chỉ ra ba nguồn sai lệch chính giữa LLM-simulated users và người dùng thật trong đánh giá tool-using agent:

@@ -208,6 +208,10 @@ user_models:
       allowed_openai_params: ["seed", "reasoning_effort"]
     pricing_usd_per_1m: {input: 0.06, output: 0.18}
 
+# SIM3 (RQ6): trần riêng cho simulator cải tiến. null = Đức chưa duyệt, runner từ chối --yes.
+rq6:
+  approved_cap_usd: null
+
 # Các biến thể hướng dẫn user simulator (nguồn duy nhất: sim/guidelines/*.md theo QD5)
 conditions:
   co_dau:

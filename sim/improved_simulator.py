@@ -226,6 +226,10 @@ class LengthCalibrationConfig:
     calibrated_on_human_train: bool = False
 
     def to_guidelines_text(self) -> str:
+        target = "" if not self.calibrated_on_human_train else (
+            f"\n  - Tỉ lệ cần đạt trong cả cuộc trò chuyện (đo từ người dùng thật): khoảng {self.p_micro:.0%} lượt dài 1–4 từ, "
+            f"{self.p_short:.0%} lượt dài 5–14 từ, {self.p_medium:.0%} lượt từ 15 từ trở lên."
+        )
         return (
             "## Kiểm soát Độ dài & Nhịp Nhắn tin (RQ6 Burstiness Calibration)\n"
             "- Thay đổi độ dài câu trả lời một cách tự nhiên như người chat thật (không viết đều đều 2–3 câu trang trọng ở mọi lượt):\n"
@@ -233,6 +237,7 @@ class LengthCalibrationConfig:
             "(vd: 'được ạ', 'không nhớ', '19122').\n"
             "  - Khi nêu yêu cầu hoặc hỏi lại chính sách: giữ gọn trong 1–2 câu (khoảng 8–22 từ).\n"
             "  - Tránh lặp lại toàn bộ câu hỏi của nhân viên hoặc viết đoạn dài kiểu email."
+            + target
         )
 
     def sample_turn_budget_words(self, seed: int, turn_index: int) -> tuple[int, int]:
