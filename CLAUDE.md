@@ -93,7 +93,7 @@ NCKH_DEMO=1 SEATAU_DIR=$PWD uvicorn main:app --app-dir <repo>/app --workers 1 --
 - Việt hóa: đã bật trên staging (WEB4), chờ người duyệt trên Bảng việc.
 - No-op/empty-run evaluation cho 5 task `passive_db_pass` bằng judge hợp lệ trước pre-registration (theo QD2).
 - Host thu thật: code đã hỗ trợ Postgres; Đức cần tạo DB (đề xuất Neon free, Singapore) + chọn gói Render (free ngủ 15 phút).
-- Hướng dẫn user simulator tiếng Việt (b), script thống kê (d), improved simulator (e).
+- Hướng dẫn user simulator tiếng Việt (b): SIM1 chờ người duyệt trên Bảng việc, chưa có trên `main`. Script thống kê (d), improved simulator (e).
 
 ## 8. Related work (tóm tắt)
 - Doc rà soát (15 bài): https://claude.ai/artifact/EXFALH9WNUjJCF8ykoVzer
