@@ -62,3 +62,50 @@ Trước khi gọi API, runner kiểm: commit SEATauBench, overlay `vietnamize-1
 5. Ở temperature 0, bốn trial khác nhau chủ yếu do server không tất định, nên pass^k của sim có thể ít phân tán hơn người thật.
 
 QUYẾT ĐỊNH đề xuất: chạy SIM2Q trial 1 trong trần 2 USD hiện có, rồi dùng số đo thật để chọn: giữ trần và chấp nhận ít trial hơn, hoặc nâng trần lên 3,5 USD để đủ 4 trial.
+
+---
+
+## SIM2: bốn họ model còn lại (đề xuất, chưa được duyệt chi)
+
+**Cách tôi tư duy.** Mỗi họ phải còn phục vụ tới lúc chạy, giá thấp, tắt được hoặc giảm được thinking, và gọi thẳng nhà cung cấp gốc hoặc chốt cứng một provider. Kèm mốc Qwen là đủ 5 họ. Đã loại model mà nhà cung cấp tự chuyển sang bản khác, vì manifest sẽ ghi sai model.
+
+Tra ngày 2026-12-27, USD/1M token:
+
+| Họ | Model | Provider | Input / output | Tình trạng | Tham số |
+| --- | --- | --- | --- | --- | --- |
+| OpenAI | `gpt-6-luna` | OpenAI | 0,10 / 0,50 | Còn; không thấy lịch tắt | Không nhận temperature |
+| Anthropic | `claude-haiku-5-5` | Anthropic | 0,10 / 0,50 | Còn; không ngừng trước 07/10/2027 | Không nhận temperature, seed |
+| Google | `gemini-3.5-flash-lite` | Google | 0,30 / 2,50 | Còn; chưa công bố ngày tắt | Không tắt hẳn được thinking |
+| DeepSeek | `DeepSeek-V4-Flash-0731` | DeepInfra FP8 | 0,06 / 0,18 | Còn | Cần `reasoning_effort: none` |
+
+**Hai model cũ trong config đã thay:**
+- `gemini-2.5-flash`: từ 01/12/2026 Google tự chuyển lời gọi sang `gemini-3.5-flash-lite`. [Chắc chắn, theo trang deprecations]
+- `deepseek-v3.2`: DeepInfra chỉ còn bản FP4. Dùng bản V4 có ngày trong tên để tránh bị đổi ngầm. DeepInfra cũng có V4.1 mới hơn; chưa so sánh hai bản.
+
+Nguồn: [Google deprecations](https://ai.google.dev/gemini-api/docs/deprecations), [Google pricing](https://ai.google.dev/gemini-api/docs/pricing), [Anthropic deprecations](https://platform.claude.com/docs/en/about-claude/model-deprecations), [OpenAI deprecations](https://developers.openai.com/api/docs/deprecations), endpoint OpenRouter ghi ở `provider_check` của từng model, [danh sách model DeepInfra](https://api.deepinfra.com/v1/openai/models).
+
+### Ước tính: 4 họ × 160 phiên = 640 phiên, agent Haiku 5.5
+
+| User model | Thấp | Vừa | Cao |
+| --- | ---: | ---: | ---: |
+| gpt-6-luna | 1,78 | 2,50 | 3,37 |
+| claude-haiku-5-5 (cùng họ với agent) | 1,78 | 2,50 | 3,37 |
+| gemini-3.5-flash-lite | 2,58 | 3,30 | 5,00 |
+| deepseek-v4-flash-0731 | 1,64 | 2,36 | 3,06 |
+| **Tổng** | **7,79** | **10,67** | **14,81** |
+| Tổng nếu bỏ họ của agent | 6,00 | 8,16 | 11,44 |
+
+USD, gồm user + agent + judge, chưa gồm Qwen (SIM2Q). Phần lớn là tiền agent. Gemini và DeepSeek có thể cao hơn nếu sinh token thinking. In lại bằng `python sim/run_rq1.py --model sim2`.
+
+### Sau khi chạy và chấm
+
+`python sim/index_rq1.py` gom các đợt thành `index.json` và `scores.csv`. Nó dừng nếu các đợt khác agent, judge, overlay, litellm, seed hay tập task. `report_sets` trong `index.json` ghi sẵn hai danh sách: mọi họ, và bỏ họ của agent. RQ1 phải báo cáo cả hai, vì user sim cùng họ với agent có thể cho kết quả đẹp hơn thật. Phần thống kê do `analysis/` làm.
+
+### Hạn chế
+
+1. **Temperature không đồng nhất:** Luna và Haiku không nhận tham số này, nên khác biệt giữa các họ có lẫn khác biệt về lấy mẫu. Phải ghi trong paper.
+2. **Luna cũng là judge**, nên user sim Luna cùng họ với judge. Judge chỉ chấm 6/20 task, và chấm lời của agent. Nếu pl0 chọn agent Luna thì judge phải đổi (qd1).
+3. **Chưa gọi thử model nào.** Cần một lần gọi thử nhỏ để biết DeepInfra có tôn trọng `reasoning_effort: none` với DeepSeek không.
+4. Số họ nhỏ (5), nên so sánh giữa các họ chỉ mang tính mô tả.
+
+QUYẾT ĐỊNH đề xuất: duyệt 4 họ trên cho SIM2; chỉ đặt `approved_cap_usd` sau khi có số đo thật từ trial 1 của SIM2Q.

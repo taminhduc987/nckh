@@ -25,6 +25,7 @@ Toàn bộ mã trong `sim/` **kế thừa trực tiếp SEATauBench** (commit `3
 | `budget.py` | Đếm tiền từng lời gọi LLM và chặn trước khi vượt trần |
 | `tau2_to_interface.py` | Chuyển `results.json` của tau2 thành `sim_runs.jsonl` / `sim_turns.jsonl` / `manifest.json` |
 | `score_rq1.py` | Gọi `app/score_runs.py --tau2-results`, gộp `scores.csv`, gắn reward vào `sim_runs.jsonl` |
+| `index_rq1.py` | Gom các đợt RQ1 đã chấm, từ chối nếu khác điều kiện chung, đánh dấu user sim cùng họ với agent |
 | `check_pilot.py` | Đối chiếu kết quả chạy thử với ngưỡng `diacritic_ratio` của SIM1 (không gọi API, không tính phiên mock) |
 | `tests/` | Test của `sim/`, không gọi API |
 | `results/guideline_pilot.md` | Báo cáo đầu ra SIM1 (đã kiểm chứng mock + phép đo `textstats.diacritic_ratio`, chờ Đức duyệt chạy API thật & 1 người đọc 5 hội thoại mẫu) |

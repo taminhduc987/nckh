@@ -18,8 +18,8 @@ DEFAULT_PRICING_USD_PER_1M: dict[str, tuple[float, float]] = {
     "gpt-5.4-mini": (0.75, 4.50),
     "deepinfra/Qwen/Qwen3-235B-A22B-Instruct-2507": (0.09, 0.55),
     "openrouter/qwen/qwen3-235b-a22b-2507": (0.09, 0.55),
-    "gemini/gemini-2.5-flash": (0.15, 0.60),
-    "openrouter/deepseek/deepseek-v3.2": (0.28, 0.42),
+    "gemini/gemini-3.5-flash-lite": (0.30, 2.50),
+    "deepinfra/deepseek-ai/DeepSeek-V4-Flash-0731": (0.06, 0.18),
     # Legacy (bị OpenAI tắt 14/01/2027 — giữ để tra cứu lịch sử, không dùng làm mặc định)
     "gpt-4.1-mini": (0.40, 1.60),
     "gpt-4.1": (2.00, 8.00),

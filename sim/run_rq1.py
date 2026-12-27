@@ -2,6 +2,8 @@
 
     # Mặc định: CHỈ in kế hoạch + ước tính chi phí, không gọi API, không ghi file
     python sim/run_rq1.py --model qwen3-235b-a22b-instruct-2507
+    # Ước tính cả các họ còn lại (SIM2)
+    python sim/run_rq1.py --model sim2
     # Chạy với mock (0 USD, không ra mạng) để kiểm đường ống
     python sim/run_rq1.py --model qwen3-235b-a22b-instruct-2507 --mock --out <thư mục tạm>
     # Chạy thật, sau khi Đức duyệt chi phí và tự đặt API key trong terminal của mình
@@ -111,6 +113,22 @@ def print_estimate(est: dict[str, dict], cap: Optional[float], n: int) -> None:
     print(f"  trần đã duyệt: {'CHƯA CÓ' if cap is None else f'{cap:.2f} USD'}")
 
 
+def print_sim2_plan(cfg: dict[str, Any], agent: dict[str, Any], n: int) -> None:
+    """Ước tính cho mọi họ ngoài mốc Qwen, kèm tổng khi bỏ user sim cùng họ với agent."""
+    models = [m for m in cfg["user_models"] if not m.get("is_anchor")]
+    names = list(cfg["token_scenarios"])
+    print(f"=== SIM2: {len(models)} họ x {n} phiên = {len(models) * n} phiên, agent={agent['llm']} (USD) ===")
+    print(f"  {'user model':26s}" + "".join(f"{s:>9s}" for s in names) + "  ghi chú")
+    totals = {True: dict.fromkeys(names, 0.0), False: dict.fromkeys(names, 0.0)}
+    for m in models:
+        est, same = estimate(cfg, m, agent, n), m["family"] == agent["family"]
+        for s in names:
+            totals[same][s] += est[s]["total"]
+        print(f"  {m['id']:26s}" + "".join(f"{est[s]['total']:9.2f}" for s in names) + ("  cùng họ với agent" if same else ""))
+    print(f"  {'TỔNG':26s}" + "".join(f"{totals[True][s] + totals[False][s]:9.2f}" for s in names))
+    print(f"  {'tổng nếu bỏ họ của agent':26s}" + "".join(f"{totals[False][s]:9.2f}" for s in names))
+
+
 def effective_params(llm: str, args: dict[str, Any], *, with_tools: bool) -> dict[str, Any]:
     """Tham số litellm THẬT SỰ gửi đi. tau2 đặt drop_params=True nên tham số lạ bị bỏ âm thầm; ở đây thì báo lỗi."""
     import litellm
@@ -210,7 +228,7 @@ def build_locked(cfg, model, agent, tasks, *, mock: bool) -> dict[str, Any]:
                  "provider": model["provider"], "quantization": model.get("quantization"),
                  "provider_tier": model.get("tier"), "llm_args": model["llm_args"],
                  "params_sent": effective_params(model["litellm_model"], model["llm_args"], with_tools=False)},
-        "agent": {"llm": agent["llm"], "llm_args": agent["llm_args"],
+        "agent": {"family": agent["family"], "llm": agent["llm"], "llm_args": agent["llm_args"],
                   "params_sent": effective_params(agent["llm"], agent["llm_args"], with_tools=True)},
         "seatau_commit": commit, "litellm_version": version("litellm"), "python": platform.python_version(),
         "lang_id": "vi", "max_steps": cfg["seatau"]["max_steps"], "max_errors": cfg["seatau"]["max_errors"],
@@ -265,7 +283,8 @@ def execute(cfg, model, agent, tasks, *, out: Path, trials: int, cap: float, moc
     manifest: dict[str, Any] = {
         "schema_version": "rq1-run-manifest-1", "locked": locked,
         "model_id": model["model_id"], "temperature": model["llm_args"].get("temperature"),
-        "top_p": model["llm_args"].get("top_p"), "judge_planned": cfg["judge"]["llm"],
+        "top_p": model["llm_args"].get("top_p"), "same_family_as_agent": model["family"] == agent["family"],
+        "judge_planned": cfg["judge"]["llm"],
         "pricing_usd_per_1m": {"user": model["pricing_usd_per_1m"], "agent": agent["pricing_usd_per_1m"]},
         "provider_checks": [*old.get("provider_checks", []), provider_info],
         "tau2_data_dir": os.environ.get("TAU2_DATA_DIR", ""),
@@ -328,7 +347,7 @@ def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--model", required=True, help="id trong user_models của sim_models.yaml")
+    ap.add_argument("--model", required=True, help="id trong user_models của sim_models.yaml, hoặc `sim2` (chỉ ước tính)")
     ap.add_argument("--agent", help="model litellm của agent (bắt buộc khi --yes: đúng model pl0 đã chốt)")
     ap.add_argument("--out", type=Path)
     ap.add_argument("--tasks", help="vd. retail/7,airline/17 (mặc định: cả 20 task trong app/task_plan.json)")
@@ -342,6 +361,12 @@ def main() -> int:
     a = ap.parse_args()
 
     cfg = load_config()
+    if a.model == "sim2":
+        if a.yes or a.mock:
+            raise SystemExit("`--model sim2` chỉ để ước tính. Chạy từng model một.")
+        print_sim2_plan(cfg, pick_agent(cfg, a.agent),
+                        len(load_tasks(a.tasks)) * len(CONDITIONS) * (a.trials or cfg["seatau"]["num_trials"]))
+        return 0
     model, agent, tasks = pick_model(cfg, a.model), pick_agent(cfg, a.agent), load_tasks(a.tasks)
     trials = a.trials or cfg["seatau"]["num_trials"]
     approved = model.get("approved_cap_usd")

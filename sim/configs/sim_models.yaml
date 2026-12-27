@@ -25,6 +25,7 @@ seatau:
 agent:
   llm: "anthropic/claude-haiku-5-5"
   provider: "anthropic"
+  family: "anthropic"
   llm_args:
     # KHÔNG gửi temperature cho Haiku 5.5 (khác mặc định sẽ lỗi 400).
     thinking:
@@ -37,6 +38,7 @@ agent:
   fallbacks:
     - llm: "gpt-6-luna"
       provider: "openai"
+      family: "openai"
       llm_args:
         reasoning_effort: "none"
         # litellm 1.82.6 không coi gpt-6 là reasoning model nên BỎ ÂM THẦM reasoning_effort nếu thiếu dòng này
@@ -48,6 +50,7 @@ agent:
         cache_read: 0.01
     - llm: "gpt-5.4-mini"
       provider: "openai"
+      family: "openai"
       llm_args: {}
       pricing_usd_per_1m:
         input: 0.75
@@ -57,6 +60,7 @@ agent:
 # Judge NL_ASSERTION (QD1 — luôn khác họ với agent; chấm cả sim và real 1 lần cùng judge)
 judge:
   llm: "gpt-6-luna"
+  family: "openai"
   fallback_if_agent_is_luna: "anthropic/claude-haiku-5-5"
   # score_runs.py mặc định gửi temperature=0.0; OpenRouter không liệt kê temperature là tham số của GPT-6 Luna (tra
   # 2026-12-27) nên nhiều khả năng lỗi 400. Để rỗng, chờ pl0 kiểm. Người thật phải chấm với ĐÚNG args này.
@@ -125,59 +129,84 @@ user_models:
       - "openrouter/qwen/qwen3-235b-a22b-2507 (provider=parasail/fp8, allow_fallbacks=false)"
       - "bedrock/qwen.qwen3-235b-a22b-2507-v1:0"
 
-  # Các họ model còn lại cho SIM2 (chờ chốt sau pl0 & cổng vốn nv5 — kiểm tra còn sống trước khi chạy)
+  # Các họ model còn lại cho SIM2: ĐỀ XUẤT, chờ Đức duyệt (sau pl0, sim2q và cổng vốn nv5).
+  # `approved_cap_usd: null` = chưa được chi; runner từ chối --yes cho tới khi Đức duyệt và điền trần vào đây.
+  # Giá và tình trạng tra ngày 2026-12-27, nguồn ở sim/results/rq1/README.md mục "SIM2".
   - id: "gpt-6-luna"
     family: "openai"
     litellm_model: "gpt-6-luna"
-    is_anchor: false
-    required: false
-    status: "candidate_pending_nv5"
-    notes: "Họ OpenAI (thay gpt-4.1 cũ sắp tắt 14/01/2027). Lưu ý kiểm tra self-preference nếu agent/judge cũng dùng gpt-6-luna."
+    model_id: "gpt-6-luna"
+    provider: "openai"
+    quantization: null
+    results_dir: "gpt-6-luna"
+    approved_cap_usd: null
+    provider_check:
+      url: "https://openrouter.ai/api/v1/models/openai/gpt-6-luna/endpoints"
+      tag: "openai"
+    status: "proposed"
+    notes: "Không nhận temperature. Cùng họ với judge gpt-6-luna; cùng họ với agent nếu pl0 chọn Luna."
     llm_args:
       reasoning_effort: "none"
-    pricing_usd_per_1m:
-      input: 0.10
-      output: 0.50
+      allowed_openai_params: ["reasoning_effort"]
+    pricing_usd_per_1m: {input: 0.10, output: 0.50}
 
   - id: "claude-haiku-5-5"
     family: "anthropic"
     litellm_model: "anthropic/claude-haiku-5-5"
-    is_anchor: false
-    required: false
-    status: "candidate_pending_nv5"
-    notes: "Họ Anthropic (thay claude-sonnet-4 cũ). Nếu agent cũng là Haiku 5.5 thì báo cáo RQ1 cả khi có và bỏ model cùng họ (qd1 §5.1)."
+    model_id: "claude-haiku-5-5"
+    provider: "anthropic"
+    quantization: null
+    results_dir: "claude-haiku-5-5"
+    approved_cap_usd: null
+    provider_check:
+      url: "https://openrouter.ai/api/v1/models/anthropic/claude-haiku-5.5/endpoints"
+      tag: "anthropic"
+    status: "proposed"
+    notes: "Không nhận temperature và seed. Cùng họ (cùng model) với agent chính: phải báo cáo RQ1 cả khi bỏ model này (qd1 §5.1)."
     llm_args:
       thinking:
         type: "disabled"
-    pricing_usd_per_1m:
-      input: 0.10
-      output: 0.50
+    pricing_usd_per_1m: {input: 0.10, output: 0.50}
 
-  - id: "gemini-2.5-flash"
+  - id: "gemini-3.5-flash-lite"
     family: "google"
-    litellm_model: "gemini/gemini-2.5-flash"
-    is_anchor: false
-    required: false
-    status: "candidate_pending_nv5"
-    notes: "Họ Google Gemini [Cần kiểm tra lịch ngừng hỗ trợ và giá hiện hành trước khi chạy sim2]."
+    litellm_model: "gemini/gemini-3.5-flash-lite"
+    model_id: "gemini-3.5-flash-lite"
+    provider: "google"
+    quantization: null
+    results_dir: "gemini-3.5-flash-lite"
+    approved_cap_usd: null
+    provider_check:
+      url: "https://openrouter.ai/api/v1/models/google/gemini-3.5-flash-lite/endpoints"
+      tag: "google-ai-studio"
+    status: "proposed"
+    notes: "Thay gemini-2.5-flash: từ 2026-12-01 Google tự chuyển lời gọi model đó sang model này. Không tắt được thinking (mặc định minimal)."
     llm_args:
       temperature: 0.0
-    pricing_usd_per_1m:
-      input: 0.15
-      output: 0.60
+      top_p: 1.0
+      allowed_openai_params: ["seed"]
+    pricing_usd_per_1m: {input: 0.30, output: 2.50}
 
-  - id: "deepseek-v3.2"
+  - id: "deepseek-v4-flash-0731"
     family: "deepseek"
-    litellm_model: "openrouter/deepseek/deepseek-v3.2"
-    is_anchor: false
-    required: false
-    status: "candidate_pending_nv5"
-    notes: "Họ DeepSeek [Cần chốt provider cố định trên OpenRouter để đảm bảo tái lập trước khi chạy sim2]."
+    litellm_model: "deepinfra/deepseek-ai/DeepSeek-V4-Flash-0731"
+    model_id: "deepseek-ai/DeepSeek-V4-Flash-0731"
+    provider: "deepinfra"
+    quantization: "fp8"
+    tier: "standard"
+    results_dir: "deepseek-v4-flash-0731"
+    approved_cap_usd: null
+    provider_check:
+      url: "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4-flash-0731/endpoints"
+      tag: "deepinfra/fp8"
+    status: "proposed"
+    notes: "Thay deepseek-v3.2: DeepInfra chỉ còn bản fp4 của V3.2. Bản có ngày trong tên nên khó bị đổi ngầm. Chưa gọi thử: phải kiểm reasoning_effort=none có tắt được thinking không."
     llm_args:
       temperature: 0.0
-    pricing_usd_per_1m:
-      input: 0.28
-      output: 0.42
+      top_p: 1.0
+      reasoning_effort: "none"
+      allowed_openai_params: ["seed", "reasoning_effort"]
+    pricing_usd_per_1m: {input: 0.06, output: 0.18}
 
 # Các biến thể hướng dẫn user simulator (nguồn duy nhất: sim/guidelines/*.md theo QD5)
 conditions:
