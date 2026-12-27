@@ -10,6 +10,11 @@ Cách dùng (trong venv Python 3.12 đã cài SEATauBench commit 312f3e6):
         --agent-llm-args '{"thinking": {"type": "disabled"}}' \\
         --num-trials 1 --task-ids 7
 
+Khác `tau2 run` gốc ở đúng một điểm: lúc chạy chỉ chấm phần DB (`EvaluationType.ENV`), không gọi judge. Bản gốc chấm
+`ALL` ngay trong lúc chạy bằng judge mặc định `azure/gpt-4.1-mini`: thiếu key Azure thì mỗi phiên có NL assertion bị chạy
+lại 3 lần rồi mất hội thoại, có key thì tốn tiền cho judge không dùng tới. Điểm chính thức luôn lấy từ
+`app/score_runs.py --tau2-results` (cùng judge với người thật). Hội thoại sinh ra không đổi.
+
 Không sửa bất kỳ file nào trong repo SEATauBench hay `viet_gym/`.
 """
 from __future__ import annotations
@@ -44,8 +49,25 @@ def install_qd4_name_lookup() -> dict[str, str] | None:
     return info
 
 
+def disable_inline_judge() -> None:
+    """Cho `run_domain` chấm ENV thay vì ALL (không gọi LLM judge). Idempotent, chỉ vá trong tiến trình này."""
+    from tau2.evaluator.evaluator import EvaluationType
+    from tau2.runner import batch
+
+    original = getattr(batch.run_tasks, "__nckh_original__", batch.run_tasks)
+
+    def run_tasks_env_only(*args, **kwargs):
+        kwargs["evaluation_type"] = EvaluationType.ENV
+        return original(*args, **kwargs)
+
+    run_tasks_env_only.__nckh_original__ = original  # type: ignore[attr-defined]
+    batch.run_tasks = run_tasks_env_only
+
+
 def main() -> None:
     install_qd4_name_lookup()
+    disable_inline_judge()
+    print("[nckh][sim] inline_eval=env (điểm chính thức: app/score_runs.py --tau2-results)", file=sys.stderr)
     registered = register_vi_users()
     print(f"[nckh][sim] registered_users={registered}", file=sys.stderr)
     from tau2.cli import main as tau2_cli_main

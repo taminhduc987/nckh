@@ -2,7 +2,7 @@
 
 - **Nhiệm vụ:** SIM1 — *"Hướng dẫn user simulator tiếng Việt (b)"* (`docs/tasks/sim1.md`)
 - **Người phụ trách:** Hưng (`sim/`)
-- **Ngày lập báo cáo:** 2026-12-21 (cập nhật 2026-12-22: chạy mock với tau2 đầy đủ, ghi đúng trạng thái `name_lookup`)
+- **Ngày lập báo cáo:** 2026-12-21 (cập nhật 2026-12-22: chạy mock với tau2 đầy đủ, ghi đúng trạng thái `name_lookup`; 2026-12-27: không tính token điều khiển vào `diacritic_ratio`, tắt judge trong lúc chạy, thêm `sim/check_pilot.py`)
 - **Trạng thái hiện tại:** **Hoàn tất phần offline (guideline, hợp nhất QD5, kiểm tra mock ở cả chế độ tau2 đầy đủ lẫn standalone, đo `diacritic_ratio` trên mẫu câu); CHỜ Đức duyệt chi phí + cấp API key để chạy thật 2 task LLM và CHỜ 1 thành viên đọc 5 hội thoại mẫu.**
 
 > **Cảnh báo trung thực dữ liệu:** Mọi số liệu chạy mô phỏng bên dưới đều là **dữ liệu mock (`is_mock: true`)** hoặc **đo trực tiếp trên tập câu ví dụ thực tế** bằng `app/textstats.py::diacritic_ratio`. Chưa có cuộc gọi API trả phí nào được thực hiện; không có số liệu LLM thật hoặc đánh giá con người bịa đặt trong báo cáo này.
@@ -53,7 +53,7 @@ python sim/smoke_test.py --standalone-mock --seatau-dir <đường_dẫn_SEATauB
 
 ### 2.2. Kết quả smoke test ở chế độ Standalone Mock (`is_mock: true`)
 
-Chế độ này không cần `tau2`: script đọc đề bài tiếng Việt thật từ SEATauBench (`retail/7`, `airline/17`) và ghép với hội thoại mẫu viết sẵn. Chạy lại ngày 2026-12-22 trên Python 3.12.16 bằng `--standalone-mock`, kết quả không đổi. Chế độ này không nạp `name_lookup` nên `name_lookup_mode` và `name_lookup_version` đều là `null`.
+Chế độ này không cần `tau2`: script đọc đề bài tiếng Việt thật từ SEATauBench (`retail/7`, `airline/17`) và ghép với hội thoại mẫu viết sẵn. Chạy lại ngày 2026-12-27 trên Python 3.12.16 bằng `--standalone-mock`. `diacritic_ratio` và `verb_cv` khác bản 22/12 vì giờ `###STOP###` không còn bị đếm là một từ không dấu (mục 2.5); câu mẫu không đổi. Chế độ này không nạp `name_lookup` nên `name_lookup_mode` và `name_lookup_version` đều là `null`.
 
 - `[OK]` QD5 kiểm tra confound: `khong_dau` chính sạch viết tắt; viết tắt đã tách sang `khong_dau_abbrev`.
 - `[OK]` RQ6 `LeakageSafeFewShotPool`: chặn đúng `same-task`, `held-out participant`, và tẩy PII/ID.
@@ -61,16 +61,16 @@ Chế độ này không cần `tau2`: script đọc đề bài tiếng Việt th
 
 | Task | Biến thể | `typing_condition` | `turns` | `diacritic_ratio` (mock) | `verb_cv` (mock) | Nguồn |
 | --- | --- | --- | ---: | ---: | ---: | --- |
-| `retail/7` | `vi_user_co_dau` | `co_dau` | 3 | `0.8343` | `0.464` | Mock (không phải LLM thật) |
-| `retail/7` | `vi_user_khong_dau` | `khong_dau` | 3 | `0.0` | `0.464` | Mock (không phải LLM thật) |
-| `retail/7` | `vi_user_khong_dau_abbrev` | `khong_dau_abbrev` | 3 | `0.0` | `0.4543` | Mock (không phải LLM thật) |
-| `retail/7` | `vi_user_rq6_improved` | `khong_dau` | 3 | `0.0` | `0.464` | Mock (không phải LLM thật) |
-| `airline/17` | `vi_user_co_dau` | `co_dau` | 3 | `0.8343` | `0.464` | Mock (không phải LLM thật) |
-| `airline/17` | `vi_user_khong_dau` | `khong_dau` | 3 | `0.0` | `0.464` | Mock (không phải LLM thật) |
-| `airline/17` | `vi_user_khong_dau_abbrev` | `khong_dau_abbrev` | 3 | `0.0` | `0.4543` | Mock (không phải LLM thật) |
-| `airline/17` | `vi_user_rq6_improved` | `khong_dau` | 3 | `0.0` | `0.464` | Mock (không phải LLM thật) |
+| `retail/7` | `vi_user_co_dau` | `co_dau` | 3 | `0.8899` | `0.5237` | Mock (không phải LLM thật) |
+| `retail/7` | `vi_user_khong_dau` | `khong_dau` | 3 | `0.0` | `0.5237` | Mock (không phải LLM thật) |
+| `retail/7` | `vi_user_khong_dau_abbrev` | `khong_dau_abbrev` | 3 | `0.0` | `0.5449` | Mock (không phải LLM thật) |
+| `retail/7` | `vi_user_rq6_improved` | `khong_dau` | 3 | `0.0` | `0.5237` | Mock (không phải LLM thật) |
+| `airline/17` | `vi_user_co_dau` | `co_dau` | 3 | `0.8899` | `0.5237` | Mock (không phải LLM thật) |
+| `airline/17` | `vi_user_khong_dau` | `khong_dau` | 3 | `0.0` | `0.5237` | Mock (không phải LLM thật) |
+| `airline/17` | `vi_user_khong_dau_abbrev` | `khong_dau_abbrev` | 3 | `0.0` | `0.5449` | Mock (không phải LLM thật) |
+| `airline/17` | `vi_user_rq6_improved` | `khong_dau` | 3 | `0.0` | `0.5237` | Mock (không phải LLM thật) |
 
-### 2.3. Kết quả smoke test với tau2 đầy đủ (`is_mock: true`, ngày 2026-12-22)
+### 2.3. Kết quả smoke test với tau2 đầy đủ (`is_mock: true`, chạy lại ngày 2026-12-27)
 
 Môi trường: Windows 11, venv riêng Python 3.12.16, SEATauBench `312f3e6` cài editable với extra `[gym]`. Không đặt API key; LiteLLM trả `mock_response` cố định, không gọi API thật.
 
@@ -80,9 +80,9 @@ Môi trường: Windows 11, venv riêng Python 3.12.16, SEATauBench `312f3e6` c�
 
 | Task | Biến thể | `typing_condition` | `turns` | `diacritic_ratio` (mock) | `verb_cv` (mock) | `name_lookup` (mode / version) | Nguồn |
 | --- | --- | --- | ---: | ---: | ---: | --- | --- |
-| `retail/7` | `vi_user_co_dau` | `co_dau` | 1 | `0.9286` | — | `fold` / `name-lookup-1` | Mock (không phải LLM thật) |
+| `retail/7` | `vi_user_co_dau` | `co_dau` | 1 | `1.0` | — | `fold` / `name-lookup-1` | Mock (không phải LLM thật) |
 | `retail/7` | `vi_user_khong_dau` | `khong_dau` | 1 | `0.0` | — | `fold` / `name-lookup-1` | Mock (không phải LLM thật) |
-| `airline/17` | `vi_user_co_dau` | `co_dau` | 1 | `0.9286` | — | `fold` / `name-lookup-1` | Mock (không phải LLM thật) |
+| `airline/17` | `vi_user_co_dau` | `co_dau` | 1 | `1.0` | — | `fold` / `name-lookup-1` | Mock (không phải LLM thật) |
 | `airline/17` | `vi_user_khong_dau` | `khong_dau` | 1 | `0.0` | — | `fold` / `name-lookup-1` | Mock (không phải LLM thật) |
 
 **Giới hạn:** mỗi phiên chỉ có **1 lượt user** và câu trả lời viết sẵn trong script, nên `diacritic_ratio` ở đây là của câu viết sẵn và `verb_cv` không tính được. Bảng này chỉ cho thấy phần nối với tau2 chạy được, **không** cho thấy guideline khiến LLM gõ đúng kiểu.
@@ -95,6 +95,13 @@ Môi trường: Windows 11, venv riêng Python 3.12.16, SEATauBench `312f3e6` c�
 | `viet_gym/test_llm_retry.py` | 7/7 đạt |
 | `app/tests/test_app.py` | 14/14 đạt |
 | `scripts/vietnamize/test_vietnamize.py` | **Chưa chạy được**: 8/8 lỗi ở khâu chuẩn bị, `OSError: [WinError 1314]` do tài khoản Windows không có quyền tạo symlink. Cần chạy trên Linux/WSL hoặc bật Developer Mode |
+
+### 2.5. Hai lỗi đã sửa ngày 2026-12-27 (cần báo Cường)
+
+1. **`###STOP###` bị đếm là một từ không dấu.** `diacritic_ratio`, `n_words`, `n_chars` của lượt user trong `sim_turns.jsonl` tính cả token điều khiển, còn người thật trên web không gõ token này. Sim vì vậy bị kéo xuống ở lượt cuối của mọi phiên (câu mẫu ở mục 2.3: `0.9286`, đúng ra là `1.0`). Giờ token được bỏ trước khi đếm; `content` vẫn giữ nguyên văn. Tên cột không đổi. Ai tự tính lại từ `content` thì cũng phải bỏ token.
+2. **`tau2 run` gọi judge ngay trong lúc chạy.** Mặc định là `azure/gpt-4.1-mini`, không phải judge đã duyệt. Không có key Azure thì phiên có NL assertion bị chạy lại 3 lần rồi mất hội thoại. `sim/run_tau2_vi.py` giờ chỉ chấm phần DB lúc chạy; điểm chính thức lấy từ `app/score_runs.py --tau2-results`. Hai task thử của SIM1 không có lần gọi judge nào (`retail/7` không có assertion, airline không dùng NL), nhưng 6/20 task của SIM2Q thì có.
+
+Test: `sim/tests/test_sim1.py`, 8/8 đạt (không gọi API).
 
 ---
 
@@ -133,7 +140,7 @@ Hàm `diacritic_ratio()` tính **tỉ lệ số từ chữ cái có ít nhất m
 
 Tính từ `sim/cost_estimator.py` theo giá & giả định token của QD1 / `user_sim_qwen_route.md` (không tính prompt caching; agent `150,000` input / `3,000` output tok/phiên; user `15,000` / `1,000` tok/phiên; judge `3,500` / `300` tok trên 85% task; tỉ giá `25,500 VND/USD`):
 
-| Đợt chạy | Cấu hình | Agent (`claude-haiku-5-5`) | User (`deepinfra/Qwen3-235B-A22B-Instruct-2507`) | Judge (`gpt-6-luna`) | Tổng ước tính |
+| Đợt chạy | Cấu hình | Agent (`claude-haiku-5-5`) | User (`deepinfra/Qwen3-235B-A22B-Instruct-2507`) | Judge (`gpt-6-luna`, giả định 85% task) | Tổng ước tính |
 | --- | --- | ---: | ---: | ---: | ---: |
 | **SIM1 Pilot** | 2 task (`retail/7`, `airline/17`) × 2 kiểu gõ × 1 trial = **4 phiên** | `$0.0660` | `$0.0076` | `$0.0017` | **`$0.0753 USD` (~1,920 VND)** |
 | **SIM2Q (tham chiếu)** | 20 task × 2 kiểu gõ × 4 trial = **160 phiên** | `$2.6400` | `$0.3040` | `$0.0680` | **`$3.0120 USD` (~76,806 VND)** |
@@ -160,6 +167,8 @@ python sim/run_tau2_vi.py run --domain retail --lang-id vi \
 ---
 
 ## 5. Bảng ghi kết quả chạy thật 2 task LLM (CHỜ ĐIỀN — CHƯA CÓ DỮ LIỆU)
+
+Sau khi chạy thật và chuyển kết quả sang `sim_runs.jsonl`, chạy `python sim/check_pilot.py <thư mục>`: script in bảng này theo đúng ngưỡng của Bảng việc và không bao giờ tính phiên mock là đạt.
 
 | Task | `typing_condition` | `user_llm` | `agent_llm` | `turns` | `diacritic_ratio` | `verb_cv` | `cost_usd` | Termination | Đạt ngưỡng? |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -190,5 +199,9 @@ python sim/run_tau2_vi.py run --domain retail --lang-id vi \
 - [ ] Chạy `scripts/vietnamize/test_vietnamize.py` trên máy tạo được symlink (mục 2.4).
 - [ ] Đức duyệt dự toán chạy thử SIM1 (`~$0.0753 USD`) và chạy thử nghiệm với API key do Đức tự cấp.
 - [ ] Một thành viên trong nhóm đọc 5 hội thoại mẫu và điền mục 6.
-- [ ] Quyết định hiệu chỉnh ngưỡng `diacritic_ratio` cho nhóm `co_dau` (thay vì ép `> 0.9`).
+- [ ] **Đức quyết định** hiệu chỉnh ngưỡng `diacritic_ratio` cho nhóm `co_dau` (thay vì ép `> 0.9`).
 - [ ] Cường hoàn tất phía PR #2 theo QD5 (xóa `analysis/run_sim.py` và `analysis/prompts/`, chuyển `analysis/loader.py` đọc file theo `sim-interface-v1.1`).
+
+**Ngưỡng nghiệm thu chưa đổi:** có dấu > 0.9, không dấu < 0.05, như Bảng việc. Số ở mục 3 cho thấy câu tiếng Việt đủ dấu vẫn có thể dưới 0.9, nên tiêu chí có dấu có thể trượt dù simulator gõ đúng.
+
+QUYẾT ĐỊNH đề xuất: giữ ngưỡng không dấu < 0.05; hiệu chỉnh ngưỡng có dấu trên dữ liệu chạy thử thật rồi pre-register (điểm khởi đầu gợi ý ≥ 0.70, mới dựa trên 8 câu mẫu).

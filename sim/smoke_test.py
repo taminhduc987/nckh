@@ -81,7 +81,7 @@ def _load_vi_task_dict(seatau_dir: Path, domain: str, task_id: str) -> dict[str,
     for t in tasks:
         if str(t.get("id")) == str(task_id):
             return t
-    return tasks[0]
+    raise KeyError(f"Không có task {domain}/{task_id} trong {path}")
 
 
 def _verify_confound_removal() -> None:
@@ -156,7 +156,7 @@ def _run_with_tau2_mock() -> tuple[list[SimRunRecord], list[Any], dict[str, Any]
     for domain, task_id in DEFAULT_SMOKE_TASKS:
         raw_tasks = json.loads((DATA_DIR / "tau2" / "domains" / domain / "vi" / "tasks.json").read_text(encoding="utf-8"))
         tlist = raw_tasks["tasks"] if isinstance(raw_tasks, dict) else raw_tasks
-        task_dict = next((t for t in tlist if str(t["id"]) == task_id), tlist[0])
+        task_dict = next(t for t in tlist if str(t["id"]) == task_id)
         task = Task.model_validate(task_dict)
 
         for user_impl, typing_cond, mock_user_reply in variants:
@@ -377,7 +377,8 @@ def main() -> None:
             raise SystemExit(
                 "Không tìm thấy thư mục SEATauBench. Truyền --seatau-dir hoặc đặt SEATAU_DIR."
             )
-        print(f"[MODE] Standalone Mock (tau2 chưa cài trong Python hiện tại) — đọc task thật từ: {seatau_dir}")
+        reason = "ép bằng --standalone-mock" if args.standalone_mock else "Python hiện tại chưa cài tau2"
+        print(f"[MODE] Standalone Mock ({reason}) — đọc task thật từ: {seatau_dir}")
         runs, turns, raw_runs = _run_standalone_mock(seatau_dir)
 
     out_path = write_sim_outputs(args.out_dir, runs, turns, raw_simulation_runs=raw_runs)

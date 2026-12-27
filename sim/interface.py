@@ -30,6 +30,17 @@ _VI_MARKED = set("àáảãạăằắẳẵặâầấẩẫậèéẻẽẹê�
 _WORD = re.compile(r"[^\W\d_]+", re.UNICODE)
 
 
+# Token điều khiển của tau2 không phải chữ người dùng gõ: bỏ trước khi đếm từ, nếu không "STOP" bị tính là một từ
+# không dấu và kéo `diacritic_ratio` của sim xuống so với người thật (web cũng không cho gõ token này).
+CONTROL_TOKENS = ("###STOP###", "###TRANSFER###", "###OUT-OF-SCOPE###")
+
+
+def strip_control_tokens(text: str) -> str:
+    for token in CONTROL_TOKENS:
+        text = text.replace(token, " ")
+    return text.strip()
+
+
 def compute_diacritic_ratio(text: str) -> Optional[float]:
     """Tỉ lệ từ chữ cái có ít nhất 1 ký tự mang dấu tiếng Việt (khớp `app/textstats.py`)."""
     words = _WORD.findall(unicodedata.normalize("NFC", text.lower()))
@@ -53,7 +64,10 @@ def compute_verb_cv(word_counts: list[int]) -> Optional[float]:
 
 @dataclass
 class SimTurnRecord:
-    """Một lượt hội thoại chuẩn hóa (tương đương bảng `turns` của nhánh người thật)."""
+    """Một lượt hội thoại chuẩn hóa (tương đương bảng `turns` của nhánh người thật).
+
+    `content` giữ nguyên văn; `n_chars`, `n_words`, `diacritic_ratio` của lượt user KHÔNG tính token điều khiển.
+    """
 
     run_id: str
     turn: int
@@ -117,17 +131,18 @@ def build_turn_records(run_id: str, messages: list[dict[str, Any]]) -> list[SimT
     records: list[SimTurnRecord] = []
     for idx, msg in enumerate(messages):
         content = str(msg.get("content") or "")
-        words = _WORD.findall(content)
         role = str(msg.get("role") or "unknown")
+        typed = strip_control_tokens(content) if role == "user" else content
+        words = _WORD.findall(unicodedata.normalize("NFC", typed))
         records.append(
             SimTurnRecord(
                 run_id=run_id,
                 turn=idx,
                 role=role,
                 content=content,
-                n_chars=len(content),
+                n_chars=len(typed),
                 n_words=len(words),
-                diacritic_ratio=compute_diacritic_ratio(content) if role == "user" else None,
+                diacritic_ratio=compute_diacritic_ratio(typed) if role == "user" else None,
                 cost_usd=msg.get("cost"),
             )
         )
@@ -139,7 +154,7 @@ def summarize_user_turns(turns: list[SimTurnRecord]) -> tuple[int, Optional[floa
     user_turns = [
         t
         for t in turns
-        if t.role == "user" and t.content.strip() not in ("###STOP###", "###TRANSFER###", "###OUT-OF-SCOPE###")
+        if t.role == "user" and strip_control_tokens(t.content)
     ]
     n = len(user_turns)
     ratios = [t.diacritic_ratio for t in user_turns if t.diacritic_ratio is not None]
