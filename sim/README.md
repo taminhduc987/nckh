@@ -21,6 +21,10 @@ Toàn bộ mã trong `sim/` **kế thừa trực tiếp SEATauBench** (commit `3
 | `interface.py` | Schema **`sim-interface-v1.1`** (`manifest.json`, `sim_runs.jsonl`, `sim_turns.jsonl`, `raw_runs/`) để Cường (`analysis/`) đọc file mà không import `sim/` |
 | `improved_simulator.py`, `rq6_design.md` | Khung 3 trục ablation RQ6 (`ViPersonaProfile`, `LeakageSafeFewShotPool`, `LengthCalibrationConfig`) |
 | `smoke_test.py` | Kiểm tra nhanh 2 task không passive DB (`retail/7`, `airline/17`) bằng mock LLM (0 USD): chạy qua tau2 đầy đủ nếu đã cài, không thì Standalone Mock (`--standalone-mock` để ép) + in dự toán SIM1/SIM2Q |
+| `run_rq1.py` | Runner RQ1 (SIM2Q/SIM2): mặc định chỉ in ước tính, trần chi phí cứng, khóa cấu hình, ghi `run_manifest.json`. Xem `results/rq1/README.md` |
+| `budget.py` | Đếm tiền từng lời gọi LLM và chặn trước khi vượt trần |
+| `tau2_to_interface.py` | Chuyển `results.json` của tau2 thành `sim_runs.jsonl` / `sim_turns.jsonl` / `manifest.json` |
+| `score_rq1.py` | Gọi `app/score_runs.py --tau2-results`, gộp `scores.csv`, gắn reward vào `sim_runs.jsonl` |
 | `check_pilot.py` | Đối chiếu kết quả chạy thử với ngưỡng `diacritic_ratio` của SIM1 (không gọi API, không tính phiên mock) |
 | `tests/` | Test của `sim/`, không gọi API |
 | `results/guideline_pilot.md` | Báo cáo đầu ra SIM1 (đã kiểm chứng mock + phép đo `textstats.diacritic_ratio`, chờ Đức duyệt chạy API thật & 1 người đọc 5 hội thoại mẫu) |

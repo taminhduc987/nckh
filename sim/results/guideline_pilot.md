@@ -138,12 +138,12 @@ Hàm `diacritic_ratio()` tính **tỉ lệ số từ chữ cái có ít nhất m
 
 ## 4. Dự toán chi phí chạy thật (CHƯA CHẠY — CHỜ ĐỨC DUYỆT)
 
-Tính từ `sim/cost_estimator.py` theo giá & giả định token của QD1 / `user_sim_qwen_route.md` (không tính prompt caching; agent `150,000` input / `3,000` output tok/phiên; user `15,000` / `1,000` tok/phiên; judge `3,500` / `300` tok trên 85% task; tỉ giá `25,500 VND/USD`):
+Tính từ `sim/cost_estimator.py` theo giá & giả định token của QD1 / `user_sim_qwen_route.md` (không tính prompt caching; agent `150,000` input / `3,000` output tok/phiên; user `15,000` / `1,000` tok/phiên; judge `3,500` / `300` tok, chỉ tính task có NL assertion; tỉ giá `25,500 VND/USD`):
 
-| Đợt chạy | Cấu hình | Agent (`claude-haiku-5-5`) | User (`deepinfra/Qwen3-235B-A22B-Instruct-2507`) | Judge (`gpt-6-luna`, giả định 85% task) | Tổng ước tính |
+| Đợt chạy | Cấu hình | Agent (`claude-haiku-5-5`) | User (`deepinfra/Qwen3-235B-A22B-Instruct-2507`) | Judge (`gpt-6-luna`) | Tổng ước tính |
 | --- | --- | ---: | ---: | ---: | ---: |
-| **SIM1 Pilot** | 2 task (`retail/7`, `airline/17`) × 2 kiểu gõ × 1 trial = **4 phiên** | `$0.0660` | `$0.0076` | `$0.0017` | **`$0.0753 USD` (~1,920 VND)** |
-| **SIM2Q (tham chiếu)** | 20 task × 2 kiểu gõ × 4 trial = **160 phiên** | `$2.6400` | `$0.3040` | `$0.0680` | **`$3.0120 USD` (~76,806 VND)** |
+| **SIM1 Pilot** | 2 task (`retail/7`, `airline/17`) × 2 kiểu gõ × 1 trial = **4 phiên** | `$0.0660` | `$0.0076` | `$0` | **`$0.0736 USD` (~1,877 VND)** |
+| **SIM2Q (tham chiếu)** | 20 task × 2 kiểu gõ × 4 trial = **160 phiên** | `$2.6400` | `$0.3040` | `$0.0240` | **`$2.9680 USD` (~75,684 VND)**, ba kịch bản ở `sim/results/rq1/README.md` |
 
 *Lưu ý:* giá provider cần kiểm tra lại tại thời điểm chạy thật; khi gọi DeepInfra qua LiteLLM phải gọi `litellm.register_model` với giá thật (`$0.09/$0.55` per 1M token). Đức tự nhập API key trên môi trường chạy (không gửi API key qua chat hay lưu vào repo).
 
@@ -153,15 +153,11 @@ Tính từ `sim/cost_estimator.py` theo giá & giả định token của QD1 / `
 # Kiểm tra cú pháp YAML trước khi chạy
 python -c "import yaml; yaml.safe_load(open('sim/configs/sim_models.yaml', encoding='utf-8')); print('OK')"
 
-# Chạy 2 task × 2 kiểu gõ (lặp lại cho domain airline, task-ids 17 và vi_user_khong_dau)
+# Chạy 2 task × 2 kiểu gõ × 1 trial, trần 0,2 USD, rồi đối chiếu ngưỡng
 TAU2_DATA_DIR=/opt/nckh_vi_data NCKH_NAME_LOOKUP=fold \
-python sim/run_tau2_vi.py run --domain retail --lang-id vi \
-    --user vi_user_co_dau \
-    --user-llm deepinfra/Qwen/Qwen3-235B-A22B-Instruct-2507 \
-    --user-llm-args '{"temperature": 0.0, "top_p": 1.0}' \
-    --agent-llm anthropic/claude-haiku-5-5 \
-    --agent-llm-args '{"thinking": {"type": "disabled"}}' \
-    --num-trials 1 --task-ids 7
+python sim/run_rq1.py --model qwen3-235b-a22b-instruct-2507 --agent anthropic/claude-haiku-5-5 \
+    --tasks retail/7,airline/17 --trials 1 --cap-usd 0.2 --out sim/results/sim1_pilot --yes
+python sim/check_pilot.py sim/results/sim1_pilot
 ```
 
 ---
@@ -197,7 +193,7 @@ Sau khi chạy thật và chuyển kết quả sang `sim_runs.jsonl`, chạy `py
 - [x] `sim/configs/sim_models.yaml` đọc được bằng `PyYAML` và `vi_user_*` đăng ký được trong venv Python 3.12.16 (mục 2.3).
 - [x] `sim_runs.jsonl` ghi đúng trạng thái `name_lookup`: giá trị thật khi đã nạp, `null` khi chưa nạp.
 - [ ] Chạy `scripts/vietnamize/test_vietnamize.py` trên máy tạo được symlink (mục 2.4).
-- [ ] Đức duyệt dự toán chạy thử SIM1 (`~$0.0753 USD`) và chạy thử nghiệm với API key do Đức tự cấp.
+- [ ] Đức duyệt dự toán chạy thử SIM1 (`~$0.0736 USD`) và chạy thử nghiệm với API key do Đức tự cấp.
 - [ ] Một thành viên trong nhóm đọc 5 hội thoại mẫu và điền mục 6.
 - [ ] **Đức quyết định** hiệu chỉnh ngưỡng `diacritic_ratio` cho nhóm `co_dau` (thay vì ép `> 0.9`).
 - [ ] Cường hoàn tất phía PR #2 theo QD5 (xóa `analysis/run_sim.py` và `analysis/prompts/`, chuyển `analysis/loader.py` đọc file theo `sim-interface-v1.1`).

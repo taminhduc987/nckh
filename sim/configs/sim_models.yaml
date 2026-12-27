@@ -24,6 +24,7 @@ seatau:
 # Agent chính (QD1 — chờ xác nhận cuối sau cổng pilot pl0)
 agent:
   llm: "anthropic/claude-haiku-5-5"
+  provider: "anthropic"
   llm_args:
     # KHÔNG gửi temperature cho Haiku 5.5 (khác mặc định sẽ lỗi 400).
     thinking:
@@ -35,13 +36,18 @@ agent:
     source_date: "2026-12-15 (docs/decisions/qd1_agent_model.md)"
   fallbacks:
     - llm: "gpt-6-luna"
+      provider: "openai"
       llm_args:
         reasoning_effort: "none"
+        # litellm 1.82.6 không coi gpt-6 là reasoning model nên BỎ ÂM THẦM reasoning_effort nếu thiếu dòng này
+        # (kiểm bằng HTTP giả ngày 2026-12-27). Web cũng phải đặt y như vậy nếu pl0 chọn Luna.
+        allowed_openai_params: ["reasoning_effort"]
       pricing_usd_per_1m:
         input: 0.10
         output: 0.50
         cache_read: 0.01
     - llm: "gpt-5.4-mini"
+      provider: "openai"
       llm_args: {}
       pricing_usd_per_1m:
         input: 0.75
@@ -52,6 +58,9 @@ agent:
 judge:
   llm: "gpt-6-luna"
   fallback_if_agent_is_luna: "anthropic/claude-haiku-5-5"
+  # score_runs.py mặc định gửi temperature=0.0; OpenRouter không liệt kê temperature là tham số của GPT-6 Luna (tra
+  # 2026-12-27) nên nhiều khả năng lỗi 400. Để rỗng, chờ pl0 kiểm. Người thật phải chấm với ĐÚNG args này.
+  llm_args: {}
   pricing_usd_per_1m:
     input: 0.10
     output: 0.50
@@ -67,8 +76,22 @@ token_estimates_per_episode:
   user_output_tokens: 1000
   judge_input_tokens: 3500
   judge_output_tokens: 300
-  nl_assertion_ratio: 0.85
+  nl_assertion_ratio: 0.30  # 6/20 task thật sự gọi judge (đếm 2026-12-27; bản trước ghi 0.85)
   usd_to_vnd: 25500
+
+# Kịch bản token mỗi phiên, dùng cho `sim/run_rq1.py` (chưa tính prompt caching).
+# - thap: bảng "Agent Cost By Scenario" của SEATauBench (src/seatau/analysis/cost_analysis.md), dòng 4-translated, chia cho
+#   114 task retail / 50 task airline, trọng số 12:8 theo task_plan. GPT-5-mini ~74k, Kimi K2.5 ~75k. Trung bình của 5
+#   ngôn ngữ, không riêng tiếng Việt.
+# - vua: cùng bảng, agent Qwen3 235B ~120k.
+# - cao: giả định của qd1 và app/pilot.py (agent 150k; user 36k/1,5k theo app/pilot.py).
+# Ghi chú: con số "~19-27k/phiên" trong user_sim_qwen_route.md không khớp bảng này (15,37M / 114 task = ~135k).
+token_scenarios:
+  thap: {agent_input: 75000, agent_output: 3000, user_input: 15000, user_output: 1000, judge_input: 3500, judge_output: 300}
+  vua: {agent_input: 120000, agent_output: 3000, user_input: 15000, user_output: 1000, judge_input: 3500, judge_output: 300}
+  cao: {agent_input: 150000, agent_output: 3000, user_input: 36000, user_output: 1500, judge_input: 5000, judge_output: 450}
+# 6/20 task trong task_plan có NL assertion nằm trong reward_basis (retail 67, 107, 76, 95, 28, 106); chỉ các task này gọi judge.
+judge_session_share: 0.30
 
 # Các họ model đóng vai simulated user (RQ1)
 # Mốc bắt buộc ĐÃ CHỐT: Qwen3-235B-A22B-Instruct-2507 (FP8, DeepInfra — KHÔNG phải bản gốc Qwen3-235B-A22B)
@@ -76,9 +99,15 @@ user_models:
   - id: "qwen3-235b-a22b-instruct-2507"
     family: "qwen"
     litellm_model: "deepinfra/Qwen/Qwen3-235B-A22B-Instruct-2507"
+    model_id: "Qwen/Qwen3-235B-A22B-Instruct-2507"
     provider: "deepinfra"
     quantization: "fp8"
     tier: "standard"
+    results_dir: "qwen3-instruct-2507"
+    approved_cap_usd: 2.0  # sim2q, Đức duyệt 2026-12-16 (ngoại lệ trước cổng vốn)
+    provider_check:
+      url: "https://openrouter.ai/api/v1/models/qwen/qwen3-235b-a22b-2507/endpoints"
+      tag: "deepinfra/fp8"
     is_anchor: true
     required: true
     status: "approved_route_sim2q"
@@ -86,10 +115,12 @@ user_models:
     llm_args:
       temperature: 0.0
       top_p: 1.0
+      # Thiếu dòng này thì litellm bỏ âm thầm seed khi gọi DeepInfra (kiểm bằng HTTP giả ngày 2026-12-27)
+      allowed_openai_params: ["seed"]
     pricing_usd_per_1m:
       input: 0.09
       output: 0.55
-      source_date: "2026-12-16 (docs/decisions/user_sim_qwen_route.md)"
+      source_date: "2026-12-16 (docs/decisions/user_sim_qwen_route.md); kiểm lại 2026-12-27 qua provider_check: không đổi"
     fallbacks:
       - "openrouter/qwen/qwen3-235b-a22b-2507 (provider=parasail/fp8, allow_fallbacks=false)"
       - "bedrock/qwen.qwen3-235b-a22b-2507-v1:0"

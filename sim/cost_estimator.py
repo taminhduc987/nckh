@@ -77,7 +77,7 @@ def estimate_batch_cost(
     user_out_tokens_per_episode: int = 1_000,
     judge_in_tokens_per_episode: int = 3_500,
     judge_out_tokens_per_episode: int = 300,
-    nl_assertion_ratio: float = 0.85,
+    nl_assertion_ratio: float = 0.30,  # 6/20 task trong app/task_plan.json gọi judge
 ) -> CostEstimate:
     """Ước tính chi phí một đợt chạy (mức thận trọng, chưa tính prompt caching)."""
     episodes_per_user_model = n_tasks * n_trials * n_typing_conditions
@@ -130,6 +130,7 @@ def estimate_sim1_pilot_cost() -> CostEstimate:
         agent_model="anthropic/claude-haiku-5-5",
         user_models=["deepinfra/Qwen/Qwen3-235B-A22B-Instruct-2507"],
         judge_model="gpt-6-luna",
+        nl_assertion_ratio=0.0,  # retail/7 không có NL assertion, airline không chấm NL
     )
 
 
